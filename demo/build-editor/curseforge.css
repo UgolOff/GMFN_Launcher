@@ -1,0 +1,98 @@
+.sort-control { display: contents; }
+body:not([data-source='curseforge']) .cf-only { display: none; }
+
+body[data-source='curseforge'] :is(.filters, .results, #project-dialog) {
+  --background: #101010;
+  --card: #202020;
+  --border: #393939;
+  --text: #e6e6e6;
+  --muted: #aeaeae;
+  --accent: #f9784a;
+  --tint: #36251e;
+  --tint-border: #694638;
+  --on-accent: #fff;
+  color: var(--text);
+}
+
+[data-source='curseforge'] .results { background: var(--background); }
+[data-source='curseforge'] .results .tag { border-radius: 2px; background: #323232; color: var(--text); }
+[data-source='curseforge'] :is(.results, #project-dialog) :is(.secondary, .action, .icon-button, .file-info) { border-radius: 3px; }
+[data-source='curseforge'] :is(.results .secondary, #project-dialog .icon-button):hover { border-color: #707070; }
+[data-source='curseforge'] #source-info { display: none; }
+
+[data-source='curseforge'] .toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'brand brand' 'search search' 'kind count';
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px 18px 12px;
+}
+[data-source='curseforge'] .toolbar :is(.results-heading, .search-controls) { display: contents; }
+[data-source='curseforge'] .results-heading-copy { grid-area: kind; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.cf-brand { grid-area: brand; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 3px; font-size: 16px; }
+.cf-brand .icon { width: 22px; height: 22px; }
+[data-source='curseforge'] .search-field { grid-area: search; }
+[data-source='curseforge'] #search { border-radius: 2px; background: #252525; }
+[data-source='curseforge'] #search::placeholder { color: #a6a6a6; }
+[data-source='curseforge'] #results-title { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+[data-source='curseforge'] #cf-minecraft-version { width: 100%; min-height: 34px; margin-bottom: 8px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 2px; background: #262626; font-size: 12px; }
+[data-source='curseforge'] #result-count { grid-area: count; padding: 0; background: none; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+.cf-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 88px; margin-bottom: 8px; padding: 2px; overflow: auto; scrollbar-width: thin; }
+.cf-chips:empty { display: none; }
+.cf-chip { max-width: 100%; padding: 3px 8px; border: 1px solid #393939; border-radius: 2px; background: #262626; color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+button.cf-chip:hover { border-color: #737373; background: #343434; }
+[data-source='curseforge'] .sort-control { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted); }
+[data-source='curseforge'] .sort-control .icon { flex: none; width: 13px; height: 13px; }
+[data-source='curseforge'] #sort { flex: 1; min-width: 0; min-height: 34px; padding: 0 4px; border: 1px solid var(--border); border-radius: 2px; background: #262626; color: var(--text); font-size: 13px; }
+[data-source='curseforge'] .filters { overflow-wrap: anywhere; }
+
+[data-source='curseforge'] .results-scroll { padding: 2px 18px 16px; scrollbar-color: #555 transparent; }
+[data-source='curseforge'] .project-list { gap: 10px; }
+.cf-project { display: block; padding: 0; border-color: transparent; border-radius: 2px; }
+.cf-project:hover, .cf-project:focus-within { border-color: #494949; }
+.cf-project:has(.install-progress:not([hidden])) { background: #272727; }
+.cf-project-main { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 11px 12px; }
+.cf-project .project-image { border: 0; border-radius: 2px; background: #333; }
+.cf-project-copy { display: flex; flex-direction: column; align-self: stretch; gap: 6px; min-width: 0; }
+.cf-project .project-name { font-weight: 650; }
+.cf-project .project-author { padding-inline-start: 7px; border-inline-start: 1px solid #555; }
+.cf-project .project-description { font-size: 13px; }
+.cf-project .project-meta { gap: 4px 10px; margin-top: auto; }
+.cf-project .project-meta > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cf-file-version { min-height: 26px; min-width: 0; max-width: 100%; padding: 0 3px 0 6px; border: 1px solid var(--border); border-radius: 2px; background: #262626; color: var(--text); }
+.cf-file-version:disabled { color: var(--muted); cursor: default; }
+.cf-project .project-link { color: var(--muted); }
+.cf-project .project-link:hover { color: var(--accent); }
+[data-source='curseforge'] :is(.results, #project-dialog) .action:not(:disabled) { background: #c54a24; font-weight: 650; }
+[data-source='curseforge'] :is(.results, #project-dialog) .action:hover:not(:disabled) { background: #b6411d; filter: none; }
+.cf-project .project-action { min-width: 102px; font-size: 13px; }
+.cf-project .project-action .icon { display: none; }
+.cf-project .project-action:disabled { border-color: transparent; background: transparent; color: var(--muted); }
+.cf-project .project-tags { align-items: center; gap: 5px 8px; padding: 6px 12px; border-top: 1px solid #373737; background: #1c1c1c; }
+.cf-project .cf-type { padding: 2px 6px; border: 1px solid #626262; }
+.cf-project .project-tags .tag:not(.cf-type) { padding: 0; background: transparent; color: var(--muted); }
+.cf-project .project-tags .tag + .tag:not(.cf-type + .tag) { padding-inline-start: 8px; border-inline-start: 1px solid #494949; }
+.cf-project .install-progress { position: static; height: 4px; border-radius: 0; background: repeating-linear-gradient(135deg, #f47745 0 6px, #9f492b 6px 12px); }
+
+body[data-source='curseforge'] #project-dialog { border-color: #4b4b4b; border-radius: 5px; background: #242424; }
+body[data-source='curseforge'] #project-dialog::backdrop { background: #080808bf; }
+[data-source='curseforge'] #project-dialog .project-image { border-radius: 3px; }
+
+@media (max-width: 900px) {
+  [data-source='curseforge'] .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'brand' 'search' 'heading';
+  }
+  [data-source='curseforge'] .toolbar .results-heading { grid-area: heading; display: flex; margin: 0; }
+}
+@media (max-width: 620px) {
+  [data-source='curseforge'] .toolbar { padding: 11px 12px 10px; }
+  [data-source='curseforge'] .results-scroll { padding: 2px 12px 12px; }
+}
+@media (max-width: 480px) {
+  .cf-project-main { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .cf-project .project-action { grid-column: 2; justify-self: end; }
+  .cf-project .project-tags { padding-inline: 8px; }
+}

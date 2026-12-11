@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Редактор сборок · GMFN</title>
+  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="curseforge.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="editor.js"></script>
+</head>
+<body data-source="modrinth">
+  <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2.5 9 5v9l-9 5-9-5v-9l9-5Zm-9 5 9 5 9-5m-9 5v9M7.5 5l9 5v4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-4.5L21 7l-9 4.5L3 7Zm0 5 9 4.5 9-4.5M3 17l9 4.5 9-4.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M5 5l1.8 1.8m10.4 10.4L19 19m0-14-1.8 1.8M6.8 17.2 5 19"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4.5h18v4H3zM5 8.5V20h14V8.5M9.5 12.5h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3.5v5M16 9.5v5M10 15.5v5"/></symbol>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M2 4h20l-8 9v7l-4-2v-5Z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="m6 9 6-7 6 7Zm0 6h12l-6 7Z"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7 6h10c2 0 4 4 4 8s-2.5 5-5 2l-1-1H9l-1 1c-2.5 3-5 2-5-2s2-8 4-8Z"/><path d="M8 9v4m-2-2h4m6-1h.01m2 2h.01"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 1.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-8 8m7 1v5H5V6h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3.5h6V6M6 6l1 14h10l1-14m-8 4v6m4-6v6"/></symbol>
+    <symbol id="i-curseforge" viewBox="0 0 24 24"><path d="M18.326 9.2145S23.2261 8.4418 24 6.1882h-7.5066V4.4H0l2.0318 2.3576V9.173s5.1267-.2665 7.1098 1.2372c2.7146 2.516-3.053 5.917-3.053 5.917L5.0995 19.6c1.5465-1.4726 4.494-3.3775 9.8983-3.2857-2.0565.65-4.1245 1.6651-5.7344 3.2857h10.9248l-1.0288-3.2726s-7.918-4.6688-.8336-7.1127z"/></symbol>
+    <symbol id="i-modrinth" viewBox="0 0 24 24"><path d="M12.252.004a11.78 11.768 0 0 0-8.92 3.73 11 10.999 0 0 0-2.17 3.11 11.37 11.359 0 0 0-1.16 5.169c0 1.42.17 2.5.6 3.77.24.759.77 1.899 1.17 2.529a12.3 12.298 0 0 0 8.85 5.639c.44.05 2.54.07 2.76.02.2-.04.22.1-.26-1.7l-.36-1.37-1.01-.06a8.5 8.489 0 0 1-5.18-1.8 5.34 5.34 0 0 1-1.3-1.26c0-.05.34-.28.74-.5a37.572 37.545 0 0 1 2.88-1.629c.03 0 .5.45 1.06.98l1 .97 2.07-.43 2.06-.43 1.47-1.47c.8-.8 1.48-1.5 1.48-1.52 0-.09-.42-1.63-.46-1.7-.04-.06-.2-.03-1.02.18-.53.13-1.2.3-1.45.4l-.48.15-.53.53-.53.53-.93.1-.93.07-.52-.5a2.7 2.7 0 0 1-.96-1.7l-.13-.6.43-.57c.68-.9.68-.9 1.46-1.1.4-.1.65-.2.83-.33.13-.099.65-.579 1.14-1.069l.9-.9-.7-.7-.7-.7-1.95.54c-1.07.3-1.96.53-1.97.53-.03 0-2.23 2.48-2.63 2.97l-.29.35.28 1.03c.16.56.3 1.16.31 1.34l.03.3-.34.23c-.37.23-2.22 1.3-2.84 1.63-.36.2-.37.2-.44.1-.08-.1-.23-.6-.32-1.03-.18-.86-.17-2.75.02-3.73a8.84 8.839 0 0 1 7.9-6.93c.43-.03.77-.08.78-.1.06-.17.5-2.999.47-3.039-.01-.02-.1-.02-.2-.03Zm3.68.67c-.2 0-.3.1-.37.38-.06.23-.46 2.42-.46 2.52 0 .04.1.11.22.16a8.51 8.51 0 0 1 2.99 2 8.38 8.379 0 0 1 2.16 3.449 6.9 6.9 0 0 1 .4 2.8c0 1.07 0 1.27-.1 1.73a9.37 9.369 0 0 1-1.76 3.769c-.32.4-.98 1.06-1.37 1.38-.38.32-1.54 1.1-1.7 1.14-.1.03-.08.32.35 1.88l.39 1.49.2.01c.25.02 2.31-1.05 2.85-1.49 1.36-1.08 2.23-1.99 2.94-3.03.68-1.01 1.12-1.94 1.47-3.11.37-1.23.51-2.19.51-3.53 0-3.34-1.37-6.44-3.81-8.63-1.14-1.03-2.73-1.98-3.94-2.37l-.32-.1Z"/></symbol>
+  </svg>
+
+  <main class="editor">
+    <header class="pack">
+      <button id="back-to-library" class="icon-button" type="button" aria-label="Назад к библиотеке" title="Назад к библиотеке" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </button>
+      <div class="pack-title">
+        <p class="eyebrow">Настройки сборки</p>
+        <h1 id="pack-name" tabindex="-1">Выживание с модами</h1>
+        <p id="pack-target" class="muted">Minecraft 1.21.4 · Fabric</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <nav class="sections" aria-label="Разделы редактора">
+        <button type="button" id="general-button" aria-controls="general" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg>Общие</button>
+        <button type="button" data-kind="mod" aria-controls="catalog" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>Моды</button>
+        <button type="button" data-kind="shader" aria-controls="catalog" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>Шейдеры</button>
+        <button type="button" data-kind="resourcepack" aria-controls="catalog" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Ресурспаки</button>
+        <button type="button" data-kind="modpack" aria-controls="catalog" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Готовые сборки</button>
+      </nav>
+      <button class="secondary" id="collection-button" type="button" aria-controls="collection" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span id="collection-label">В сборке</span><span id="collection-count" class="count">0</span></button>
+    </div>
+
+    <section id="general" class="page" aria-labelledby="general-title" hidden>
+      <h2 id="general-title">Общие</h2>
+      <div class="overview">
+        <img src="assets/pale-garden.jpg" alt="">
+        <dl>
+          <div><dt>Название</dt><dd id="overview-name">Выживание с модами</dd></div>
+          <div><dt>Версия Minecraft</dt><dd id="overview-version">1.21.4</dd></div>
+          <div><dt>Загрузчик</dt><dd id="overview-loader"><img src="assets/fabric.png" width="16" height="16" alt="">Fabric</dd></div>
+          <div hidden><dt>Наиграно</dt><dd id="overview-playtime"></dd></div>
+        </dl>
+      </div>
+      <p id="missing-loader" class="muted" hidden>Каталог модов и шейдеров доступен для Minecraft 1.21.4 с Fabric.</p>
+      <section class="memory-card" aria-labelledby="memory-title">
+        <div class="memory-header">
+          <h3 id="memory-title">Оперативная память</h3>
+          <label class="memory-value">
+            <input id="memory-value" type="number" min="512" max="16384" value="2048" aria-label="Точный лимит памяти, МиБ" required disabled>
+            <span aria-hidden="true">МиБ</span>
+          </label>
+        </div>
+        <label class="memory-inherit">
+          <input id="use-default-memory" type="checkbox" aria-controls="memory-value memory-slider" checked>
+          <span>Использовать значения по умолчанию</span>
+        </label>
+        <div class="memory-scale" id="memory-scale">
+          <div class="memory-track" aria-hidden="true"></div>
+          <input class="memory-slider" id="memory-slider" type="range" min="512" max="16384" step="256" value="2048" list="memory-marks" aria-label="Лимит памяти сборки, МиБ" disabled>
+          <div class="memory-ticks" id="memory-ticks" aria-hidden="true"></div>
+        </div>
+        <datalist id="memory-marks">
+          <option value="512"></option>
+          <option value="4096"></option>
+          <option value="8128"></option>
+          <option value="12288"></option>
+          <option value="16384"></option>
+        </datalist>
+      </section>
+    </section>
+
+    <div id="catalog" class="catalog">
+      <aside class="sidebar" aria-label="Источник и фильтры каталога">
+        <h2 id="source-label">Источники</h2>
+        <div class="sources" role="group" aria-labelledby="source-label">
+          <button class="secondary" type="button" data-source="modrinth" aria-pressed="true"><svg class="icon logo" aria-hidden="true"><use href="#i-modrinth"/></svg>Modrinth</button>
+          <button class="secondary" type="button" data-source="curseforge" aria-pressed="false"><svg class="icon logo" aria-hidden="true"><use href="#i-curseforge"/></svg>CurseForge</button>
+        </div>
+        <details class="filters" id="filters" open>
+          <summary>Фильтры<span id="cf-filter-count" class="cf-only"></span></summary>
+          <select id="cf-minecraft-version" class="cf-only" aria-label="Версия Minecraft в каталоге" hidden></select>
+          <div id="cf-chips" class="cf-chips cf-only" role="group" aria-label="Совместимость и выбранные категории"></div>
+          <button class="text-button" id="reset" type="button" hidden>Сбросить фильтры</button>
+          <div id="categories" class="categories"></div>
+        </details>
+      </aside>
+      <section class="results" aria-labelledby="results-title">
+        <div class="toolbar">
+          <p class="cf-brand cf-only"><svg class="icon logo" aria-hidden="true"><use href="#i-curseforge"/></svg><strong>CurseForge</strong></p>
+          <header class="results-heading">
+            <div class="results-heading-copy">
+              <h2 id="results-title">Моды</h2>
+              <p id="source-info" class="muted">Modrinth · Minecraft 1.21.4</p>
+            </div>
+            <span class="tag" id="result-count" role="status"></span>
+          </header>
+          <div class="search-controls">
+            <label class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="search" type="search" aria-label="Поиск модов" placeholder="Поиск: моды…" autocomplete="off">
+            </label>
+            <div class="sort-control">
+              <svg class="icon logo cf-only" aria-hidden="true"><use href="#i-sort"/></svg>
+              <select id="sort" aria-label="Сортировка проектов">
+                <option value="featured">По релевантности</option>
+                <option value="downloads">По загрузкам</option>
+                <option value="updated">По обновлению</option>
+                <option value="name">По названию</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="results-scroll">
+          <ul class="project-list" id="projects"></ul>
+          <div id="no-results" class="empty" hidden>
+            <h3>Ничего не найдено</h3><p>Попробуйте другой запрос или сбросьте фильтры.</p>
+            <button class="secondary" id="clear-search" type="button">Сбросить фильтры</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="collection" class="page" aria-labelledby="collection-title" hidden>
+      <header class="results-heading">
+        <h2 id="collection-title">В сборке</h2>
+        <button id="back-to-catalog" class="secondary" type="button">В каталог</button>
+      </header>
+      <section id="collection-mods" class="collection-mods" aria-labelledby="collection-mods-title" hidden>
+        <h3 id="collection-mods-title">Моды</h3>
+        <section class="collection-mod-group" aria-labelledby="draft-mods-title">
+          <div class="collection-group-heading">
+            <h4 id="draft-mods-title">Черновик сборки</h4>
+            <button class="action" id="download-mods" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Скачать</span></button>
+          </div>
+          <p id="empty-draft-mods" class="empty">Черновик пуст. Добавьте моды из каталога.</p>
+          <ul class="collection-list" id="draft-mods"></ul>
+        </section>
+        <section class="collection-mod-group" aria-labelledby="downloaded-mods-title">
+          <h4 id="downloaded-mods-title">Скачанные моды</h4>
+          <p id="empty-downloaded-mods" class="empty">Здесь появятся скачанные моды.</p>
+          <ul class="collection-list" id="downloaded-mods"></ul>
+        </section>
+      </section>
+      <div id="empty-collection" class="empty" hidden>
+        <p>Здесь появятся добавленные готовые сборки.</p>
+      </div>
+      <h3 id="collection-addons-title" hidden>Шейдеры и ресурспаки</h3>
+      <ul class="collection-list" id="installed"></ul>
+    </section>
+  </main>
+
+  <template id="project-template">
+    <li class="project">
+      <div class="project-details">
+        <img class="project-image" alt="" width="60" height="60">
+        <div class="project-copy">
+          <div class="project-title"><button type="button" class="project-name" aria-haspopup="dialog"></button><span class="project-author muted"></span></div>
+          <p class="project-description"></p>
+          <ul class="project-tags"></ul>
+        </div>
+      </div>
+      <div class="project-side">
+        <div class="project-meta">
+          <span class="project-downloads muted" title="Загрузки"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span></span></span>
+          <a class="text-button project-link" target="_blank" rel="noopener noreferrer">Проект <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+        </div>
+        <div class="project-actions">
+          <button class="secondary version-button" type="button" aria-haspopup="dialog"><span></span><svg class="icon caret" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button class="action project-action" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span></span></button>
+        </div>
+      </div>
+      <div class="install-progress" aria-hidden="true" hidden></div>
+    </li>
+  </template>
+
+  <template id="cf-project-template">
+    <li class="project cf-project">
+      <div class="cf-project-main">
+        <img class="project-image" alt="" width="88" height="88">
+        <div class="cf-project-copy">
+          <div class="project-title"><button type="button" class="project-name" aria-haspopup="dialog"></button><span class="project-author muted"></span></div>
+          <p class="project-description"></p>
+          <div class="project-meta muted">
+            <span class="project-downloads" title="Загрузки"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span></span></span>
+            <span title="Дата обновления"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time></time></span>
+            <span class="cf-minecraft" title="Версия Minecraft"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"/></svg><span></span></span>
+            <select class="cf-file-version" hidden></select>
+            <span class="cf-project-loader" title="Загрузчик"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span></span></span>
+            <a class="text-button project-link" target="_blank" rel="noopener noreferrer">Проект <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+          </div>
+          <div class="install-progress" aria-hidden="true" hidden></div>
+        </div>
+        <button type="button" class="action project-action"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span></span></button>
+      </div>
+      <ul class="project-tags cf-project-tags"><li class="tag cf-type"></li></ul>
+    </li>
+  </template>
+
+  <template id="installed-template">
+    <li class="installed-row">
+      <div class="collection-row-image" aria-hidden="true">
+        <svg class="icon"><use href="#i-box"/></svg>
+        <img class="project-image" width="48" height="48" alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
+      </div>
+      <div class="collection-row-copy">
+        <strong></strong>
+        <p class="muted collection-row-description"></p>
+        <small class="muted collection-row-meta"></small>
+        <p class="muted mod-download-status" hidden>Скачивание…</p>
+      </div>
+      <div class="collection-row-actions">
+        <button class="secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Убрать</button>
+      </div>
+    </li>
+  </template>
+
+  <template id="mod-toggle-template">
+    <label class="mod-toggle"><input type="checkbox" role="switch"><span aria-hidden="true"></span></label>
+  </template>
+
+  <dialog id="project-dialog" aria-labelledby="project-dialog-title" aria-describedby="project-dialog-description">
+    <div class="dialog-header">
+      <img class="project-image" id="project-dialog-image" alt="" width="56" height="56">
+      <div><p class="eyebrow" id="project-dialog-source"></p><h2 id="project-dialog-title" tabindex="-1" autofocus></h2></div>
+      <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    </div>
+    <p id="project-dialog-description"></p>
+    <div class="file-info"><strong id="project-dialog-version"></strong><span id="project-dialog-target"></span><time id="project-dialog-date"></time></div>
+    <p class="dialog-hint" id="project-dialog-hint"></p>
+    <div class="dialog-actions">
+      <a class="text-button" id="project-link" target="_blank" rel="noopener noreferrer">Страница проекта <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+      <button type="button" class="action" id="project-dialog-install"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span></span></button>
+    </div>
+  </dialog>
+
+  <p id="feedback" class="feedback" role="status"></p>
+</body>
+</html>
