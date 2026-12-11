@@ -1,0 +1,448 @@
+mod location;
+mod names;
+pub use names::NameConflict;
+
+use crate::accounts::Account;
+use crate::catalog::{CatalogEntry, VersionFilters};
+use crate::loaders::Loader;
+use crate::storage::{lock_file, lock_instance, replace_file};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::{BufReader, ErrorKind, Read, Write};
+use std::num::NonZeroU32;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use uuid::Uuid;
+
+const MAX_BANNER_BYTES: u64 = 16 * 1024 * 1024;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub filters: VersionFilters,
+    pub default_memory_mib: NonZeroU32,
+    pub sync_game_options: bool,
+    pub fullscreen: Option<bool>,
+    pub discord_rpc: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            filters: VersionFilters::default(),
+            default_memory_mib: NonZeroU32::new(2048).unwrap(),
+            sync_game_options: true,
+            fullscreen: None,
+            discord_rpc: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Instance {
+    pub id: Uuid,
+    pub version_id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    directory_name: Option<String>,
+    pub memory_mib: Option<NonZeroU32>,
+    #[serde(default)]
+    pub loader: Option<Loader>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_pack: Option<PackOrigin>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PackOrigin {
+    pub source: crate::content::Source,
+    pub project: String,
+    pub version: String,
+}
+
+impl Instance {
+    pub fn effective_memory_mib(&self, settings: &Settings) -> NonZeroU32 {
+        self.memory_mib.unwrap_or(settings.default_memory_mib)
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayActivity {
+    pub version_id: String,
+    pub launches: u64,
+    pub last_launch: u64,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryState {
+    format_version: u32,
+    pub settings: Settings,
+    pub instances: Vec<Instance>,
+    pub selected_instance: Option<Uuid>,
+    pub local_nickname: Option<String>,
+    #[serde(default)]
+    pub accounts: Vec<Account>,
+    #[serde(default)]
+    pub selected_account: Option<Uuid>,
+    #[serde(default)]
+    pub skins: Vec<crate::wardrobe::SavedSkin>,
+    #[serde(default)]
+    pub play_activity: BTreeMap<Uuid, PlayActivity>,
+}
+
+impl Default for LibraryState {
+    fn default() -> Self {
+        Self {
+            format_version: 2,
+            settings: Settings::default(),
+            instances: Vec::new(),
+            selected_instance: None,
+            local_nickname: None,
+            accounts: Vec::new(),
+            selected_account: None,
+            skins: Vec::new(),
+            play_activity: BTreeMap::new(),
+        }
+    }
+}
+
+impl LibraryState {
+    pub fn instance(&self, id: Uuid) -> Result<&Instance> {
+        self.instances
+            .iter()
+            .find(|i| i.id == id)
+            .context("Сборка не найдена")
+    }
+
+    fn instance_mut(&mut self, id: Uuid) -> Result<&mut Instance> {
+        self.instances
+            .iter_mut()
+            .find(|i| i.id == id)
+            .context("Сборка не найдена")
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Banner {
+    pub path: PathBuf,
+    pub media_type: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct Library {
+    root: PathBuf,
+    home: PathBuf,
+    _location_locks: Vec<Arc<File>>,
+}
+
+impl Library {
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub(crate) fn credential_root(&self) -> &Path {
+        &self.home
+    }
+
+    pub fn state(&self) -> Result<LibraryState> {
+        Self::read_state(&self.root)
+    }
+
+    fn read_state(root: &Path) -> Result<LibraryState> {
+        let file = match File::open(root.join("library.json")) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(LibraryState::default()),
+            Err(e) => return Err(e.into()),
+        };
+        let mut state: LibraryState = serde_json::from_reader(BufReader::new(file))
+            .context("Не удалось прочитать library.json; исходный файл сохранён")?;
+        ensure!(
+            matches!(state.format_version, 1 | 2),
+            "Неизвестная версия формата library.json: {}",
+            state.format_version
+        );
+        let mut directories = std::collections::HashSet::new();
+        for instance in &state.instances {
+            ensure!(
+                directories.insert(instance.directory()?.to_ascii_lowercase()),
+                "Две записи library.json указывают на одну папку сборки"
+            );
+        }
+        if state.accounts.is_empty()
+            && let Some(name) = &state.local_nickname
+        {
+            let account = Account::local(name);
+            state.selected_account = Some(account.id);
+            state.accounts.push(account);
+        }
+        Ok(state)
+    }
+
+    fn lock_state(&self) -> Result<File> {
+        // Lock a separate file: library.json is replaced on every successful commit.
+        let lock = lock_file(&self.root.join("library.lock"))?;
+        lock.lock()?;
+        Ok(lock)
+    }
+
+    pub(crate) fn update<T>(&self, edit: impl FnOnce(&mut LibraryState) -> Result<T>) -> Result<T> {
+        let _lock = self.lock_state()?;
+        let mut state = self.state()?;
+        let result = edit(&mut state)?;
+        // Older launchers would discard directoryName and open an empty UUID folder.
+        state.format_version = 2;
+        replace_file(&self.root.join("library.json"), |file| {
+            serde_json::to_writer_pretty(file, &state)?;
+            Ok(())
+        })?;
+        Ok(result)
+    }
+
+    pub fn update_settings(&self, edit: impl FnOnce(&mut Settings)) -> Result<Settings> {
+        self.update(|state| {
+            edit(&mut state.settings);
+            Ok(state.settings.clone())
+        })
+    }
+
+    pub fn set_local_nickname(&self, name: Option<&str>) -> Result<()> {
+        let name = name.map(str::trim);
+        if let Some(name) = name {
+            ensure!(
+                (1..=16).contains(&name.len())
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+                "Ник: от 1 до 16 латинских букв, цифр или подчёркиваний"
+            );
+        }
+        self.update(|state| match name {
+            Some(name) => state.save_account(Account::local(name)),
+            None => state.select_account(None),
+        })
+    }
+
+    pub fn add_instance(&self, version: &CatalogEntry, name: Option<&str>) -> Result<Instance> {
+        self.add_with_loader(version, name, None)
+    }
+
+    pub fn add_with_loader(
+        &self,
+        version: &CatalogEntry,
+        name: Option<&str>,
+        loader: Option<Loader>,
+    ) -> Result<Instance> {
+        self.add_prepared(
+            version,
+            name.unwrap_or(&version.id),
+            loader,
+            false,
+            |_, _| Ok(()),
+        )
+    }
+
+    pub(crate) fn add_prepared(
+        &self,
+        version: &CatalogEntry,
+        name: &str,
+        loader: Option<Loader>,
+        number_conflicts: bool,
+        prepare: impl FnOnce(&mut Instance, &Path) -> Result<()>,
+    ) -> Result<Instance> {
+        let mut instance = Instance {
+            id: Uuid::new_v4(),
+            name: checked_name(name)?,
+            version_id: version.id.clone(),
+            loader,
+            memory_mib: None,
+            directory_name: None,
+            catalog_pack: None,
+        };
+        let instances = self.root.join("instances");
+        let staging = tempfile::Builder::new()
+            .prefix(".creating-")
+            .tempdir_in(&instances)?;
+        fs::create_dir(staging.path().join("game"))?;
+        prepare(&mut instance, staging.path())?;
+        let mut published = None;
+        let result = self.update(|state| {
+            let directory = match self.available_directory(state, &instance.name, None) {
+                Err(error) if number_conflicts && error.is::<NameConflict>() => {
+                    instance.name = error.downcast::<NameConflict>()?.suggestion;
+                    self.available_directory(state, &instance.name, None)?
+                }
+                other => other?,
+            };
+            let folder = instances.join(&directory);
+            fs::rename(staging.path(), &folder)?;
+            published = Some(folder);
+            instance.directory_name = Some(directory);
+            state.selected_instance = Some(instance.id);
+            state.instances.push(instance.clone());
+            Ok(instance)
+        });
+        if result.is_err()
+            && let Some(folder) = published
+        {
+            fs::rename(&folder, staging.path()).context("Не удалось откатить создание сборки")?;
+        }
+        result
+    }
+
+    /// Remove the card and its files. A warning means the card was removed but some files remain.
+    pub fn remove_instance(&self, id: Uuid) -> Result<Option<String>> {
+        let (folder, lock) = self.update(|state| {
+            let folder = self
+                .root
+                .join("instances")
+                .join(state.instance(id)?.directory()?);
+            let lock = match folder.symlink_metadata() {
+                Ok(metadata) => {
+                    ensure!(
+                        metadata.is_dir(),
+                        "Путь сборки не является обычной папкой: {}",
+                        folder.display()
+                    );
+                    Some(lock_instance(&folder)?)
+                }
+                Err(error) if error.kind() == ErrorKind::NotFound => None,
+                Err(error) => return Err(error).context("Не удалось проверить папку сборки"),
+            };
+            state.instances.retain(|instance| instance.id != id);
+            if state.selected_instance == Some(id) {
+                state.selected_instance = state.instances.first().map(|instance| instance.id);
+            }
+            Ok((folder, lock))
+        })?;
+        let Some(lock) = lock else { return Ok(None) };
+        // Windows needs the lock handle closed before its directory can be removed.
+        drop(lock);
+        match fs::remove_dir_all(&folder) {
+            Ok(()) => Ok(None),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Ok(Some(format!(
+                "Сборка удалена из библиотеки. Не удалось очистить папку {}: {error}",
+                folder.display()
+            ))),
+        }
+    }
+
+    pub fn select(&self, id: Uuid) -> Result<()> {
+        self.update(|state| {
+            state.instance(id)?;
+            state.selected_instance = Some(id);
+            Ok(())
+        })
+    }
+
+    pub fn rename(&self, id: Uuid, name: &str) -> Result<()> {
+        let name = checked_name(name)?;
+        self.update(|state| {
+            if state.instance(id)?.name == name {
+                return Ok(());
+            }
+            self.available_directory(state, &name, Some(id))?;
+            state.instance_mut(id)?.name = name;
+            Ok(())
+        })
+    }
+
+    pub fn set_memory(&self, id: Uuid, memory_mib: Option<NonZeroU32>) -> Result<()> {
+        self.update(|state| {
+            state.instance_mut(id)?.memory_mib = memory_mib;
+            Ok(())
+        })
+    }
+
+    fn folder(&self, id: Uuid) -> Result<PathBuf> {
+        Ok(self
+            .root
+            .join("instances")
+            .join(self.state()?.instance(id)?.directory()?))
+    }
+
+    pub(crate) fn lock_instance(&self, id: Uuid) -> Result<(PathBuf, File)> {
+        // Do not recreate the directory or take a new launch lock after removal commits.
+        let _library = self.lock_state()?;
+        let folder = self.folder(id)?;
+        fs::create_dir_all(&folder)?;
+        let lock = lock_instance(&folder)?;
+        Ok((folder, lock))
+    }
+
+    pub fn game_dir(&self, id: Uuid) -> Result<PathBuf> {
+        Ok(self.folder(id)?.join("game"))
+    }
+
+    pub fn banner(&self, id: Uuid) -> Result<Option<Banner>> {
+        let path = self.folder(id)?.join("banner");
+        let file = match File::open(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let mut header = Vec::with_capacity(12);
+        file.take(12).read_to_end(&mut header)?;
+        Ok(Some(Banner {
+            path,
+            media_type: image_type(&header)?,
+        }))
+    }
+
+    /// Copy the chosen image into the instance so moving the original cannot break it.
+    /// `None` restores the default banner supplied by the UI.
+    pub fn set_banner(&self, id: Uuid, source: Option<&Path>) -> Result<()> {
+        let Some(source) = source else {
+            let _lock = self.lock_state()?;
+            return match fs::remove_file(self.folder(id)?.join("banner")) {
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+                result => Ok(result?),
+            };
+        };
+        let mut data = Vec::new();
+        File::open(source)?
+            .take(MAX_BANNER_BYTES + 1)
+            .read_to_end(&mut data)?;
+        self.set_banner_bytes(id, &data)
+    }
+
+    pub fn set_banner_bytes(&self, id: Uuid, data: &[u8]) -> Result<()> {
+        let _lock = self.lock_state()?;
+        write_banner(&self.folder(id)?.join("banner"), data)
+    }
+}
+
+fn write_banner(path: &Path, data: &[u8]) -> Result<()> {
+    ensure!(
+        data.len() as u64 <= MAX_BANNER_BYTES,
+        "Шапка должна быть не больше 16 МиБ"
+    );
+    image_type(data)?;
+    replace_file(path, |file| Ok(file.write_all(data)?))
+}
+
+fn image_type(bytes: &[u8]) -> Result<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Ok("image/png");
+    }
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        return Ok("image/jpeg");
+    }
+    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        return Ok("image/webp");
+    }
+    anyhow::bail!("Выбери шапку в формате PNG, JPEG или WebP")
+}
+
+pub(crate) fn checked_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    ensure!(
+        !name.is_empty() && name.chars().count() <= 128 && !name.chars().any(char::is_control),
+        "Название сборки должно содержать от 1 до 128 печатных символов"
+    );
+    Ok(name.to_owned())
+}

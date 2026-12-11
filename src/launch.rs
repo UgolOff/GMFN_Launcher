@@ -1,0 +1,514 @@
+use crate::accounts::{AccountKind, online_session};
+use crate::catalog::{Mojang, VersionDetails};
+use crate::game_options::GameOptions;
+use crate::install::Assets;
+use crate::library::{Library, PlayActivity};
+use crate::manifest::{Argument, Platform, Values};
+use crate::storage::relative;
+use anyhow::{Context, Result, ensure};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LaunchProgress {
+    pub stage: &'static str,
+    pub completed: u64,
+    pub total: u64,
+}
+
+impl LaunchProgress {
+    pub(crate) fn new(stage: &'static str, completed: u64, total: u64) -> Self {
+        Self {
+            stage,
+            completed,
+            total,
+        }
+    }
+}
+
+/// Blocking: prepares verified files, starts Java and holds the instance lock until the game exits.
+pub fn launch(library: &Library, id: Uuid, report: impl Fn(LaunchProgress) + Sync) -> Result<()> {
+    launch_controlled(library, id, report, None)
+}
+
+pub fn launch_controlled(
+    library: &Library,
+    id: Uuid,
+    report: impl Fn(LaunchProgress) + Sync,
+    stop: Option<&AtomicBool>,
+) -> Result<()> {
+    launch_with_session(library, id, report, stop, |_| ())
+}
+
+pub struct RunningGame {
+    pub pid: u32,
+    pub version_id: String,
+    pub game_dir: PathBuf,
+    pub started_at: u64,
+    assets: Assets,
+}
+
+impl RunningGame {
+    pub fn open_language_asset(&self, language: &str) -> Result<Option<File>> {
+        self.assets
+            .open_object(&format!("minecraft/lang/{language}.json"))
+    }
+}
+
+/// Calls `on_started` after Java starts, and drops its return value once the game exits.
+pub fn launch_with_session<T>(
+    library: &Library,
+    id: Uuid,
+    report: impl Fn(LaunchProgress) + Sync,
+    stop: Option<&AtomicBool>,
+    on_started: impl FnOnce(RunningGame) -> T,
+) -> Result<()> {
+    let started = std::time::Instant::now();
+    let (folder, _lock) = library.lock_instance(id)?;
+    let state = library.state()?;
+    let instance = state.instance(id)?;
+    let account = state.account(
+        state
+            .selected_account
+            .context("Выберите профиль в разделе «Аккаунты»")?,
+    )?;
+    let game = folder.join("game");
+    fs::create_dir_all(&game)?;
+    let log = game.join("logs/launcher.log");
+    fs::create_dir_all(game.join("logs"))?;
+    let mut diagnostic = File::create(&log)?;
+    let memory = instance.effective_memory_mib(&state.settings);
+    writeln!(
+        diagnostic,
+        "Minecraft {}, -Xmx{memory}M ({})",
+        instance.version_id,
+        if instance.memory_mib.is_some() {
+            "лимит сборки"
+        } else {
+            "общий лимит"
+        }
+    )?;
+    drop(diagnostic);
+    let timing = std::sync::Mutex::new(("Подготовка", std::time::Instant::now()));
+    let report = |event: LaunchProgress| {
+        if event.completed == 0 {
+            let mut last = timing.lock().unwrap();
+            if event.stage != last.0 {
+                if let Ok(mut out) = File::options().append(true).open(&log) {
+                    let _ = writeln!(out, "{}: {} мс", last.0, last.1.elapsed().as_millis());
+                }
+                *last = (event.stage, std::time::Instant::now());
+            }
+        }
+        report(event);
+    };
+    let natives = tempfile::Builder::new()
+        .prefix("natives-")
+        .tempdir_in(&folder)?;
+
+    report(LaunchProgress::new("Манифест версии", 0, 0));
+    let mojang = Mojang::new(library.root())?;
+    let entry = mojang.entry(&instance.version_id)?;
+    let mut details = mojang.version_details(&entry)?;
+    let supports_fullscreen_arg = details.main_class == "net.minecraft.client.main.Main";
+    let legacy_fullscreen = details.main_class == "net.minecraft.launchwrapper.Launch"
+        && state.settings.fullscreen == Some(true);
+    let platform = Platform::current();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(16).build()?;
+    let (java, classpath, client, assets, loader) = pool.install(|| -> Result<_> {
+        report(LaunchProgress::new("Подбор Java", 0, 0));
+        let java = mojang.runtime(library.root(), &details.required_java(), &report)?;
+        let total = details.downloads.client.size;
+        let mut last = 0;
+        report(LaunchProgress::new("Клиент Minecraft", 0, total));
+        let client = mojang.cache_client(&details, |p| {
+            if p.received_bytes == total || p.received_bytes - last >= 1024 * 1024 {
+                report(LaunchProgress::new(
+                    "Клиент Minecraft",
+                    p.received_bytes,
+                    total,
+                ));
+                last = p.received_bytes;
+            }
+        })?;
+        let loader = instance
+            .loader
+            .as_ref()
+            .map(|loader| {
+                crate::loaders::prepare(
+                    loader,
+                    &folder,
+                    &mut details,
+                    &java,
+                    &client.path,
+                    &platform,
+                    &report,
+                )
+            })
+            .transpose()?;
+        let mut jars = mojang.libraries(&details, &platform, natives.path(), &report)?;
+        if let Some(loader) = &loader {
+            jars.splice(0..0, loader.jars.iter().cloned());
+            jars.push(loader.client.clone());
+        } else {
+            jars.push(client.path.clone());
+        }
+        if legacy_fullscreen {
+            fs::write(
+                natives.path().join("GmfnLegacyFullscreen.class"),
+                include_bytes!("../assets/legacy/GmfnLegacyFullscreen.class"),
+            )?;
+            jars.push(natives.path().to_owned());
+        }
+        let assets = mojang.assets(&details.asset_index, &game, &report)?;
+        Ok((
+            java,
+            std::env::join_paths(jars)?,
+            client.path,
+            assets,
+            loader,
+        ))
+    })?;
+    drop(pool);
+    report(LaunchProgress::new("Параметры запуска", 0, 0));
+
+    let online = if account.kind == AccountKind::Microsoft {
+        report(LaunchProgress::new("Вход в Minecraft Services", 0, 0));
+        Some(online_session(library, account.id)?)
+    } else {
+        None
+    };
+    let nickname = online
+        .as_ref()
+        .map_or(account.name.as_str(), |s| s.profile.name.as_str());
+    let uuid = account.id.simple().to_string();
+    let token = online.as_ref().map_or("0", |s| s.token.as_str());
+    let vars: HashMap<&str, OsString> = HashMap::from([
+        ("auth_player_name", nickname.into()),
+        ("auth_uuid", uuid.as_str().into()),
+        (
+            "auth_session",
+            if online.is_some() {
+                format!("token:{token}:{uuid}").into()
+            } else {
+                "-".into()
+            },
+        ),
+        ("auth_access_token", token.into()),
+        (
+            "user_type",
+            if online.is_some() { "msa" } else { "legacy" }.into(),
+        ),
+        ("user_properties", "{}".into()),
+        (
+            "clientid",
+            online.as_ref().map_or("", |s| s.client_id.as_str()).into(),
+        ),
+        (
+            "auth_xuid",
+            online.as_ref().map_or("", |s| s.xuid.as_str()).into(),
+        ),
+        (
+            "version_name",
+            loader
+                .as_ref()
+                .map_or(details.id.as_str(), |l| l.version.as_str())
+                .into(),
+        ),
+        ("version_type", details.kind.as_str().into()),
+        ("game_directory", game.as_os_str().into()),
+        ("assets_root", assets.root.as_os_str().into()),
+        ("assets_index_name", assets.index_name.as_str().into()),
+        ("game_assets", assets.legacy.as_os_str().into()),
+        ("classpath", classpath),
+        ("natives_directory", natives.path().as_os_str().into()),
+        (
+            "library_directory",
+            loader
+                .as_ref()
+                .map_or_else(|| mojang.cache.join("libraries"), |l| l.libraries.clone())
+                .into_os_string(),
+        ),
+        (
+            "classpath_separator",
+            if cfg!(windows) { ";" } else { ":" }.into(),
+        ),
+        ("launcher_name", "GMFNLauncher".into()),
+        ("launcher_version", env!("CARGO_PKG_VERSION").into()),
+    ]);
+    let (mut jvm, mut game_args) = arguments(&details, &platform)?;
+    if let Some(extra) = loader.as_ref().and_then(|l| l.extra_arguments.as_ref()) {
+        jvm.extend(matching(&extra.jvm, &platform)?);
+        game_args.extend(matching(&extra.game, &platform)?);
+    }
+    if supports_fullscreen_arg && let Some(fullscreen) = state.settings.fullscreen {
+        game_args.retain(|arg| *arg != "--fullscreen");
+        if fullscreen {
+            game_args.push("--fullscreen");
+        }
+    }
+    let mut command = Command::new(&java);
+    command.current_dir(&game);
+    if details.required_java().major_version >= 9 {
+        command.arg("-Xlog:gc,safepoint:file=logs/gmfn-gc.log:time,uptime:filecount=2,filesize=1M");
+    } else {
+        command.args([
+            "-Xloggc:logs/gmfn-gc.log",
+            "-XX:+PrintGCDateStamps",
+            "-XX:+PrintGCApplicationStoppedTime",
+            "-XX:+UseGCLogFileRotation",
+            "-XX:NumberOfGCLogFiles=2",
+            "-XX:GCLogFileSize=1M",
+        ]);
+    }
+    for arg in jvm {
+        command.arg(expand(arg, &vars)?);
+    }
+    if let Some(logging) = details.logging.as_ref().map(|l| &l.client) {
+        let file = &logging.file;
+        let path = mojang
+            .cache
+            .join("logging")
+            .join(relative(&file.file.sha1)?)
+            .join(relative(&file.id)?);
+        mojang.download(&file.file, &path)?;
+        command.arg(expand(
+            &logging.argument,
+            &HashMap::from([("path", path.into_os_string())]),
+        )?);
+    }
+    // A loader profile or the environment can supply an earlier heap limit. The selected limit wins.
+    command.arg(format!("-Xmx{memory}M"));
+    if legacy_fullscreen {
+        command.arg("GmfnLegacyFullscreen");
+    }
+    command.arg(&details.main_class);
+    for arg in game_args {
+        command.arg(expand(arg, &vars)?);
+    }
+    let output = File::options().append(true).open(&log)?;
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x08000000);
+    if instance.loader.is_some() {
+        report(LaunchProgress::new("Проверка модов", 0, 0));
+        crate::content::sharing::check_before_launch(library, id, &folder)?;
+    }
+    report(LaunchProgress::new("Настройки игры", 0, 0));
+    let options = GameOptions::prepare(library, &game, &client, &entry.id, &entry.release_time)?;
+    if let Some(fullscreen) = state.settings.fullscreen {
+        crate::game_options::set_fullscreen(&game, fullscreen)?;
+    }
+    command
+        .stdin(Stdio::null())
+        .env_remove("GMFN_CURSEFORGE_API_KEY");
+    if online.is_some() {
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    } else {
+        command
+            .stderr(output.try_clone()?)
+            .stdout(output.try_clone()?);
+    }
+    writeln!(
+        &output,
+        "До запуска Java: {} мс",
+        started.elapsed().as_millis()
+    )?;
+    let mut child = command
+        .spawn()
+        .with_context(|| format!("Не удалось запустить {}", java.display()))?;
+    let playing = Instant::now();
+    let launched_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let session = on_started(RunningGame {
+        pid: child.id(),
+        version_id: instance.version_id.clone(),
+        game_dir: game,
+        started_at: launched_at / 1000,
+        assets,
+    });
+    let recorded = library.update(|state| {
+        let activity = state
+            .play_activity
+            .entry(id)
+            .or_insert_with(|| PlayActivity {
+                version_id: instance.version_id.clone(),
+                launches: 0,
+                duration_ms: 0,
+                last_launch: 0,
+            });
+        activity.launches += 1;
+        activity.last_launch = launched_at;
+        Ok(())
+    });
+    report(LaunchProgress::new("Minecraft запущен", 0, 0));
+    let (status, stopped) = std::thread::scope(|scope| -> Result<_> {
+        let logs = if let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take())
+        {
+            let error_log = output.try_clone()?;
+            Some((
+                scope.spawn(move || redact_log(stdout, output, token)),
+                scope.spawn(move || redact_log(stderr, error_log, token)),
+            ))
+        } else {
+            None
+        };
+        let mut stopped = false;
+        let status = if let Some(stop) = stop {
+            loop {
+                if let Some(status) = child.try_wait()? {
+                    break status;
+                }
+                if stop.load(Ordering::Relaxed) {
+                    child.kill()?;
+                    stopped = true;
+                    break child.wait()?;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        } else {
+            child.wait()?
+        };
+        drop(session);
+        if let Some((stdout, stderr)) = logs {
+            for reader in [stdout, stderr] {
+                reader
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("Ошибка чтения журнала Minecraft"))??;
+            }
+        }
+        Ok((status, stopped))
+    })?;
+    let activity = recorded.and_then(|()| {
+        library.update(|state| {
+            state
+                .play_activity
+                .get_mut(&id)
+                .context("Запись запуска не найдена")?
+                .duration_ms += playing.elapsed().as_millis() as u64;
+            Ok(())
+        })
+    });
+    if stopped {
+        return activity;
+    }
+    ensure!(
+        status.success(),
+        "Minecraft {} завершился с ошибкой ({status}). Журнал: {}",
+        details.id,
+        log.display()
+    );
+    if let Some(options) = options {
+        options
+            .finish(library)
+            .context("Не удалось сохранить общие настройки Minecraft")?;
+    }
+    activity.context("Не удалось сохранить статистику Minecraft")
+}
+
+fn redact_log(input: impl Read, mut output: impl Write, token: &str) -> std::io::Result<()> {
+    for line in BufReader::new(input).split(b'\n') {
+        writeln!(
+            output,
+            "{}",
+            String::from_utf8_lossy(&line?).replace(token, "[скрыто]")
+        )?;
+    }
+    Ok(())
+}
+
+fn arguments<'a>(
+    details: &'a VersionDetails,
+    platform: &Platform,
+) -> Result<(Vec<&'a str>, Vec<&'a str>)> {
+    if let Some(args) = &details.arguments {
+        return Ok((
+            matching(&args.jvm, platform)?,
+            matching(&args.game, platform)?,
+        ));
+    }
+    let legacy = details
+        .minecraft_arguments
+        .as_ref()
+        .context("Манифест не содержит аргументов запуска")?;
+    let mut jvm = vec![
+        "-Djava.library.path=${natives_directory}",
+        "-cp",
+        "${classpath}",
+    ];
+    if platform.os == "osx" {
+        jvm.push("-XstartOnFirstThread");
+    }
+    Ok((jvm, legacy.split_ascii_whitespace().collect()))
+}
+
+fn matching<'a>(args: &'a [Argument], platform: &Platform) -> Result<Vec<&'a str>> {
+    let mut result = Vec::new();
+    for arg in args {
+        match arg {
+            Argument::Single(value) => result.push(value.as_str()),
+            Argument::Conditional { rules, value } if platform.allows(rules.as_deref())? => {
+                match value {
+                    Values::Single(value) => result.push(value),
+                    Values::Multiple(values) => result.extend(values.iter().map(String::as_str)),
+                }
+            }
+            _ => (),
+        }
+    }
+    Ok(result)
+}
+
+// Substitute after tokenization: paths and player-supplied text are always a single OS argument.
+fn expand(mut template: &str, vars: &HashMap<&str, OsString>) -> Result<OsString> {
+    let mut result = OsString::new();
+    while let Some((before, rest)) = template.split_once("${") {
+        let (key, after) = rest
+            .split_once('}')
+            .context("Незакрытый параметр запуска")?;
+        result.push(before);
+        result.push(
+            vars.get(key)
+                .with_context(|| format!("Неизвестный параметр запуска: {key}"))?,
+        );
+        template = after;
+    }
+    result.push(template);
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_identity_and_paths_match_the_java_client() -> Result<()> {
+        assert_eq!(
+            crate::accounts::offline_uuid("Steve").to_string(),
+            "5627dd98-e6be-3c21-b8a8-e92344183641"
+        );
+        let vars = HashMap::from([("dir", "Мои сборки/${name}".into())]);
+        assert_eq!(
+            expand("-Dpath=${dir}/game", &vars)?,
+            "-Dpath=Мои сборки/${name}/game"
+        );
+        assert!(expand("${unknown}", &vars).is_err());
+        let mut output = Vec::new();
+        redact_log(
+            b"args --accessToken example-secret\nSession: token:example-secret:uuid\n".as_slice(),
+            &mut output,
+            "example-secret",
+        )?;
+        assert!(!String::from_utf8(output)?.contains("example-secret"));
+        Ok(())
+    }
+}
