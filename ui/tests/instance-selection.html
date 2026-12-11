@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<base href="/">
+<title>Проверка выбора сборки</title>
+<pre id="result">Проверка…</pre>
+<!-- Открыть /tests/instance-selection.html на сервере npm run dev. -->
+<script type="module">
+  import { mockIPC } from '@tauri-apps/api/mocks';
+  import markup from '/index.html?raw';
+  import { startDesktop } from '/src/desktop.ts';
+
+  const root = new DOMParser().parseFromString(markup, 'text/html').querySelector('#play-screen');
+  document.body.append(root);
+  const instances = ['1.20.5', '26.4'].map(name => ({ id: crypto.randomUUID(), name, versionId: name }));
+  let state = {
+    instances, selectedInstance: instances[0].id, accounts: [{ id: 'test', name: 'Test', kind: 'local' }],
+    selectedAccount: 'test', settings: { filters: {}, defaultMemoryMib: 2048, syncGameOptions: true, discordRpc: true },
+  };
+  const firstSave = Promise.withResolvers(), secondSave = Promise.withResolvers(), failedSave = Promise.withResolvers();
+  const saves = [firstSave, secondSave, failedSave];
+  const launches = [];
+  const firstLaunch = Promise.withResolvers(), failedLaunch = Promise.withResolvers();
+  const channels = [];
+  const memorySave = Promise.withResolvers(), rejectedMemory = Promise.withResolvers();
+  const memorySaves = [memorySave, rejectedMemory];
+  const heaps = [];
+  const refreshed = Promise.withResolvers();
+  const imported = { id: crypto.randomUUID(), name: 'Импортированная сборка', versionId: '1.21.4' };
+  let addedVersion;
+  window.fetch = async () => Response.json({ entries: [] });
+  mockIPC(async (command, args) => {
+    switch (command) {
+      case 'library_state': return state;
+      case 'data_directory': return '/test';
+      case 'startup_pack_link': return null;
+      case 'instance_banner': return new ArrayBuffer(0);
+      case 'select_instance':
+        await saves.shift().promise;
+        state = { ...state, selectedInstance: args.id };
+        return state;
+      case 'set_settings':
+        await memorySaves.shift().promise;
+        state = { ...state, settings: { ...args } }; return state;
+      case 'launch_instance':
+        launches.push(args.id); heaps.push(state.settings.defaultMemoryMib);
+        channels.push(args.progress);
+        return launches.length === 1 ? firstLaunch.promise : failedLaunch.promise;
+      case 'catalog': return args.cached ? { versions: ['1.21.11', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })), refreshDue:true } : refreshed.promise;
+      case 'add_instance': addedVersion = args.versionId; return state;
+      case 'preview_pack': return { name: imported.name, minecraft: imported.versionId, files: [] };
+      case 'import_pack':
+        state = { ...state, instances: [...state.instances, imported], selectedInstance: imported.id };
+        return state;
+      default: throw Error(`Неожиданная команда ${command}`);
+    }
+  });
+
+  const find = selector => root.querySelector(selector);
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  function check(ok, message) { if (!ok) throw Error(message); }
+  const report = document.querySelector('#result');
+  try {
+    await startDesktop(root);
+    const progress = find('#launch-progress');
+    check(progress.hidden, 'Шкала видна до запуска');
+    const [a, b] = root.querySelectorAll('.instance-card');
+    const caption = a.querySelector('.card-detail').firstChild;
+    b.click();
+    check(find('#instance-title').textContent === '26.4', 'Карточка ждёт записи на диск');
+    a.focus(); a.click();
+    firstSave.resolve(); await tick();
+    check(a.isConnected && document.activeElement === a, 'При обновлении пропала нажатая карточка');
+    check(caption.isConnected, 'При обновлении заменилась подпись под курсором');
+    check(find('#instance-title').textContent === '1.20.5', 'Предыдущая запись сбросила новый выбор');
+    find('#launch-button').click();
+    check(!launches.length, 'Запуск до подтверждения выбора');
+    secondSave.resolve(); await tick();
+    check(launches.length === 1 && launches[0] === instances[0].id, 'Запущена другая сборка');
+    check(!progress.hidden && progress.position === -1, 'Шкала должна появиться до первого отчёта о загрузке');
+    function sendProgress(channel, stage, completed, total) {
+      channels[channel].onmessage({ stage, completed, total });
+    }
+    sendProgress(0, 'Клиент Minecraft', 1, 4);
+    check(!progress.hidden && progress.value === 25 && find('#launcher-status').textContent.includes('25 %'), 'Шкала не совпадает с процентом загрузки');
+    b.click(); find('#launch-button').click();
+    check(progress.hidden, 'Шкала другой сборки осталась видна');
+    await tick(); failedSave.reject('Ошибка записи'); await tick();
+    check(a.getAttribute('aria-pressed') === 'true' && launches.length === 1, 'Ошибка записи оставила неверную сборку');
+    check(find('#launcher-status').textContent.includes('Ошибка записи'), 'Причина ошибки не видна');
+    check(!progress.hidden && progress.value === 25, 'Ошибка выбора скрыла прогресс продолжающегося запуска');
+    sendProgress(0, 'Библиотеки', 2, 3);
+    check(!progress.hidden && progress.value === 66, 'Шкала не обновилась на следующем этапе');
+    sendProgress(0, 'Параметры запуска', 0, 0);
+    check(!progress.hidden && progress.position === -1 && find('#launcher-status').textContent === 'Параметры запуска', 'Шкала должна оставаться видимой без известного объёма');
+    sendProgress(0, 'Minecraft запущен', 0, 0);
+    check(progress.hidden && find('#launcher-status').textContent === 'Minecraft запущен', 'Шкала осталась видна после запуска игры');
+    firstLaunch.resolve(); await tick();
+    check(progress.hidden && find('#launcher-status').textContent === 'Minecraft закрыт.', 'Прогресс не очищен после выхода из игры');
+    find('#add-version').click();
+    const search = find('#version-search'); search.value = '1.21'; search.dispatchEvent(new Event('input'));
+    await tick();
+    const versions = find('#versions');
+    check(versions.value === '1.21', 'Поиск точной версии выбрал другой релиз');
+    versions.value = '1.21.4';
+    versions.dispatchEvent(new Event('change'));
+    refreshed.resolve({versions: ['1.21.11', '1.21.7', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })), refreshError: null});
+    await tick();
+    check(versions.value === '1.21.4', 'Фоновое обновление каталога сбросило выбор версии');
+    search.value = '1.2'; search.dispatchEvent(new Event('input'));
+    versions.form.requestSubmit(); await tick();
+    check(addedVersion === '1.21.4', 'При добавлении сбросился выбранный вручную релиз');
+    find('#open-settings').click();
+    const memory = find('#default-memory'), changes = find('#settings-changes'), discordRpc = find('#discord-rpc');
+    const edit = (el, value) => { el.value = value; el.dispatchEvent(new Event('input', {bubbles:true})); };
+    const layout = find('#library-layout'), originalLayout = layout.value, layoutKey = localStorage.getItem('gmfn-library-layout');
+    layout.value = originalLayout === 'cards' ? 'compact' : 'cards'; layout.dispatchEvent(new Event('change', {bubbles:true}));
+    check(!changes.hidden && localStorage.getItem('gmfn-library-layout') === layoutKey, 'Вид сохранился без подтверждения');
+    edit(memory, '4096');
+    find('#open-play').click(); find('#open-settings').click();
+    check(!changes.hidden && memory.value === '4096', 'При смене вкладки пропал черновик');
+    discordRpc.click();
+    find('#discard-settings').click(); await tick();
+    check(changes.hidden && discordRpc.checked && memory.value === '2048' && layout.value === originalLayout && find('#play-panel').dataset.layout === originalLayout, 'Сброс не вернул сохранённые значения');
+    discordRpc.click();
+    check(!changes.hidden && state.settings.discordRpc, 'Переключение Discord сохранилось без подтверждения');
+    edit(memory, '3072'); memory.form.requestSubmit();
+    find('#open-play').click(); find('#launch-button').click(); await tick();
+    check(launches.length === 1, 'Запуск опередил сохранение памяти');
+    memorySave.resolve(); await tick();
+    check(launches.length === 2 && heaps[1] === 3072 && changes.hidden, 'Запуск прочитал прежний общий лимит');
+    check(!state.settings.discordRpc && !discordRpc.checked, 'Отключение Discord не сохранилось');
+    sendProgress(1, 'Java', 1, 2);
+    failedLaunch.reject('Не удалось скачать Java'); await tick();
+    check(progress.hidden && find('#launcher-status').textContent === 'Не удалось скачать Java', 'Шкала осталась видна после ошибки загрузки');
+    find('#open-settings').click(); edit(memory, '6144'); memory.form.requestSubmit();
+    find('#open-play').click(); find('#launch-button').click(); await tick();
+    rejectedMemory.reject('Не записано'); await tick();
+    find('#open-settings').click();
+    check(launches.length === 2 && !changes.hidden && memory.value === '6144', 'После ошибки записи пропал черновик или запустилась игра');
+
+    find('#open-play').click(); find('#add-version').click();
+    const tile = find('.loader-options > #import-pack'), packDialog = find('#pack-dialog');
+    check(tile && tile.previousElementSibling.dataset.loader === 'quilt', 'Импорт должен стоять рядом с загрузчиками');
+    tile.focus(); tile.click();
+    const onPackClose = () => new Promise(resolve => packDialog.addEventListener('close', resolve, { once: true }));
+    const cancelled = onPackClose();
+    find('#pack-dialog [data-close]').click();
+    await cancelled;
+    check(find('#catalog-dialog').open && document.activeElement === tile, 'Отмена должна вернуть в каталог на плитку импорта');
+    tile.click(); edit(find('#pack-link'), 'gmfn://pack/v1/test'); find('#pack-action').click(); await tick();
+    check(packDialog.open && find('#pack-summary').textContent.includes(imported.versionId) && state.instances.length === 2, 'Просмотр ссылки изменил библиотеку');
+    const closed = onPackClose();
+    find('#pack-action').click(); await closed; await tick();
+    const card = find('.instance-card[aria-pressed=true]');
+    check(!find('#catalog-dialog').open && card.dataset.instanceId === imported.id && document.activeElement === card, 'После импорта фокус должен перейти на новую карточку');
+    report.textContent = 'OK';
+  } catch (error) {
+    report.textContent = String(error);
+    throw error;
+  } finally {
+    root.remove();
+  }
+</script>
+</html>

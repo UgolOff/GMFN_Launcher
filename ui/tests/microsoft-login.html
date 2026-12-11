@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<base href="/">
+<title>Проверка входа Microsoft</title>
+<pre id="result">Проверка…</pre>
+<script type="module">
+  import { mockIPC } from '@tauri-apps/api/mocks';
+  import markup from '/index.html?raw';
+  import { startDesktop } from '/src/desktop.ts';
+  import { mountDesktopLayout } from '/src/profiles.ts';
+
+  const root = new DOMParser().parseFromString(markup, 'text/html').querySelector('#play-screen');
+  document.body.append(root);
+  const state = { instances: [], selectedInstance: null, accounts: [], selectedAccount: null,
+    settings: { filters: {}, defaultMemoryMib: 2048, syncGameOptions: true, discordRpc: true } };
+  const methods = [];
+  const profileId = crypto.randomUUID(), cacheKey = `gmfn-minecraft-skin:${profileId}`;
+  const firstSkin = { state: 'ACTIVE', url: 'https://textures.minecraft.net/texture/first', variant: 'CLASSIC' };
+  const nextSkin = { state: 'ACTIVE', url: 'https://textures.minecraft.net/texture/next', variant: 'SLIM' };
+  let pending, openedUri, restarted;
+  let appearance = Promise.withResolvers(), appearanceReads = 0;
+  const replacement = Promise.withResolvers();
+  let textureReads = 0;
+  window.fetch = async () => Response.json({ entries: [] });
+  mockIPC((command, args) => {
+    switch (command) {
+      case 'data_directory': return '/test';
+      case 'library_state': return state;
+      case 'startup_pack_link': return null;
+      case 'open_microsoft_verification': openedUri = args.uri; return;
+      case 'minecraft_appearance':
+        check(args.id === profileId, 'Запрошен скин другого профиля');
+        ++appearanceReads;
+        return appearance.promise;
+      case 'minecraft_texture':
+        ++textureReads;
+        if (args.url === nextSkin.url) return replacement.promise;
+        check(args.url === firstSkin.url, 'Запрошена неожиданная текстура');
+        return png('#d21919');
+      case 'microsoft_login':
+        methods.push(args.method);
+        pending = Promise.withResolvers();
+        if (args.method === 'deviceCode') args.code.onmessage({ verificationUri: 'https://www.microsoft.com/link', userCode: 'TEST123' });
+        return pending.promise;
+      case 'cancel_microsoft_login': pending.reject('Вход отменён'); return;
+      default: throw Error(`Неожиданная команда ${command}`);
+    }
+  });
+
+  const find = selector => root.querySelector(selector);
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  function check(ok, message) { if (!ok) throw Error(message); }
+  async function waitFor(condition, message) {
+    const until = performance.now() + 4000;
+    while (!condition() && performance.now() < until) await tick();
+    check(condition(), message);
+  }
+  async function png(color) {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, 64, 64);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    return blob.arrayBuffer();
+  }
+  function pixel(screen) {
+    const head = screen.querySelector('#demo-microsoft-list canvas');
+    return head && !head.hidden ? head.getContext('2d').getImageData(0, 0, 1, 1).data.join() : '';
+  }
+  try {
+    await startDesktop(root);
+    find('#open-account').click();
+    const login = find('#microsoft-login'), device = find('#device-login'), cancel = find('#cancel-login');
+    check(!login.closest('[hidden]') && !login.disabled && !device.disabled, 'Оба способа входа должны работать без настройки');
+    check(!find('#setup-microsoft') && !find('[data-service]') && !find('#curseforge-key'), 'В окне остались настройки ключей приложений');
+    login.click(); device.click();
+    check(methods.join() === 'browser' && !cancel.hidden, 'Должна выполняться только одна попытка');
+    cancel.click(); await tick();
+    check(cancel.hidden && !device.disabled && find('#login-status').textContent.includes('отменён'), 'Не удалось отменить вход');
+    device.click();
+    check(methods[1] === 'deviceCode' && find('#login-status code')?.textContent === 'TEST123', 'Не отображается короткий код');
+    const link = find('#login-status a');
+    check(link.href === 'https://www.microsoft.com/link' && !openedUri, 'Браузер не должен закрывать окно с кодом');
+    link.click();
+    check(openedUri === link.href, 'Не открывается страница Microsoft');
+    state.accounts.push({ id: profileId, name: 'Player', kind: 'microsoft' });
+    state.selectedAccount = state.accounts[0].id;
+    pending.resolve(state); await tick();
+    const selected = find('#demo-microsoft-list input:checked');
+    check(selected?.value === state.selectedAccount && find('#demo-profile-name').textContent === 'Player', 'Профиль не выбран после входа');
+    check(!login.disabled && cancel.hidden, 'После входа нельзя добавить следующий профиль');
+
+    const oldPixel = '210,25,25,255', newPixel = '25,210,25,255';
+    await waitFor(() => appearanceReads === 1, 'Лаунчер не начал проверку скина');
+    check(pixel(root), 'Без кэша и сети картинка должна показывать стандартный скин');
+    appearance.resolve({ skins: [firstSkin], capes: [] });
+    await waitFor(() => pixel(root) === oldPixel, 'Скин не появился после успешной загрузки');
+    check(!!localStorage.getItem(cacheKey), 'Скин не сохранён между запусками');
+
+    const offline = Promise.withResolvers(); appearance = offline;
+    root.remove();
+    restarted = new DOMParser().parseFromString(markup, 'text/html').querySelector('#play-screen');
+    document.body.append(restarted);
+    const layout = mountDesktopLayout(restarted, () => {});
+    layout.accountsPanel.hidden = false;
+    const render = () => layout.render(state.accounts, state.selectedAccount);
+    render();
+    await waitFor(() => appearanceReads === 2, 'После повторного открытия скин не обновляется в фоне');
+    check(pixel(restarted) === oldPixel, 'При повторном открытии первая картинка должна браться из кэша');
+    offline.reject('Нет сети'); await tick();
+    check(pixel(restarted) === oldPixel, 'Ошибка сети убрала сохранённый скин');
+
+    appearance = Promise.withResolvers();
+    layout.refreshSkins(); render();
+    appearance.resolve({ skins: [nextSkin], capes: [] });
+    await waitFor(() => textureReads === 2, 'Запрос новой текстуры не начался');
+    check(pixel(restarted) === oldPixel, 'Скин исчез во время загрузки новой текстуры');
+    replacement.resolve(await png('#19d219'));
+    await waitFor(() => pixel(restarted) === newPixel, 'Новый скин не заменил старый после загрузки');
+    check(JSON.parse(localStorage.getItem(cacheKey)).model === 'slim', 'В кэше осталась прежняя модель скина');
+    document.querySelector('#result').textContent = 'OK';
+  } catch (error) {
+    document.querySelector('#result').textContent = String(error);
+    throw error;
+  } finally { root.remove(); restarted?.remove(); localStorage.removeItem(cacheKey); }
+</script>
+</html>

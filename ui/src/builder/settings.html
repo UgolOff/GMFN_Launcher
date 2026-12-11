@@ -1,0 +1,205 @@
+<header class="builder-header">
+  <div class="builder-pack-icon" aria-hidden="true">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="m16 4 11 6v12l-11 6-11-6V10Z" fill="currentColor" fill-opacity=".1"/><path d="m5 10 11 6 11-6M16 16v12M10.5 7l11 6v6l-3 1.6v-6L7.5 8.6"/></svg>
+  </div>
+  <div class="builder-pack">
+    <p class="builder-eyebrow">Настройки сборки</p>
+    <h2 id="instance-settings-title"></h2>
+    <p id="instance-settings-version" class="builder-meta"></p>
+  </div>
+  <button class="builder-close" type="button" id="builder-close" aria-label="Закрыть настройки сборки">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg>
+  </button>
+</header>
+
+<div class="builder-nav">
+  <div class="builder-sections" role="group" aria-label="Разделы настроек сборки">
+    <button id="builder-general-tab" type="button" aria-controls="builder-general" aria-pressed="false" autofocus>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 5h7m4 0h3M3 10h3m4 0h7M3 15h9m4 0h1M10 3v4M6 8v4m6 1v4"/></svg>Общие
+    </button>
+    <button id="builder-mods-tab" type="button" data-kind="mod" aria-controls="builder-mods-panel" aria-pressed="true">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.5 7 4v7l-7 4-7-4v-7Zm-7 4 7 4 7-4m-7 4v7"/></svg>Моды
+    </button>
+    <button type="button" data-kind="shader" aria-controls="builder-mods-panel" aria-pressed="false">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 1.8v2.3m0 11.8v2.3M1.8 10h2.3m11.8 0h2.3M4.2 4.2l1.6 1.6m8.4 8.4 1.6 1.6m0-11.6-1.6 1.6m-8.4 8.4-1.6 1.6"/></svg>Шейдеры
+    </button>
+    <button type="button" data-kind="resourcepack" aria-controls="builder-mods-panel" aria-pressed="false">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 7-3.5L17 6l-7 3.5L3 6Zm0 4 7 3.5 7-3.5M3 14l7 3.5 7-3.5"/></svg>Ресурспаки
+    </button>
+  </div>
+  <div class="builder-tools">
+    <button id="builder-installed-toggle" class="builder-button" type="button" aria-controls="builder-installed" aria-pressed="false" hidden>Установленные</button>
+    <button id="builder-draft-toggle" class="builder-button" type="button" aria-controls="builder-draft" aria-pressed="false">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h14v3H3zM4.5 8v8h11V8M8 11h4"/></svg>Черновик <span id="builder-draft-count">0</span>
+    </button>
+  </div>
+</div>
+
+<section id="builder-general" class="builder-general" aria-label="Общие настройки" hidden></section>
+<div id="builder-mods-panel" class="builder-pane">
+  <p id="builder-unavailable" class="builder-notice" hidden>Vanilla не загружает моды. Чтобы устанавливать их, добавьте сборку с загрузчиком.</p>
+  <div class="builder-layout" id="builder-catalog">
+    <aside class="builder-sidebar" aria-label="Фильтры каталога">
+      <h3>Источник</h3>
+      <div class="builder-sources" role="group" aria-label="Источник дополнений">
+        <button class="builder-button" type="button" data-source="modrinth" aria-pressed="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3a7 7 0 1 1-5 5M4.6 5l2.8 2.8L11 6l2.8 2.3-2 4.2M6 10l2 3 3.8-.5m-2 3.6.7-3"/></svg>Modrinth
+        </button>
+        <button class="builder-button" type="button" data-source="curseforge" aria-pressed="false" hidden>
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 5h16l-2 4-4 1v2.5l3 2V16H6v-1.5l2-1.5V10L4 9Z"/></svg>CurseForge
+        </button>
+      </div>
+      <details class="builder-categories" open>
+        <summary>Фильтры</summary>
+        <button class="builder-link" type="button" id="builder-reset" hidden>Сбросить фильтры</button>
+        <div id="builder-filters" class="builder-filters"></div>
+      </details>
+    </aside>
+
+    <section class="builder-results" aria-labelledby="builder-catalog-title">
+      <header class="builder-toolbar">
+        <div class="builder-results-heading">
+          <div><h3 id="builder-catalog-title">Каталог модов</h3><p class="builder-meta" id="builder-source-info"></p></div>
+          <span class="builder-badge" id="builder-total" role="status"></span>
+        </div>
+        <form id="builder-search" class="builder-search" role="search">
+          <div class="builder-search-field">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.3 12.3 4.1 4.1"/></svg>
+            <input id="builder-query" type="search" aria-label="Поиск модов" placeholder="Поиск модов…" maxlength="128" autocomplete="off">
+          </div>
+          <select id="builder-sort" aria-label="Сортировка">
+            <option value="relevance">По релевантности</option>
+            <option value="downloads">По загрузкам</option>
+            <option value="updated">По обновлению</option>
+          </select>
+        </form>
+      </header>
+      <div class="builder-results-scroll">
+        <p id="builder-catalog-status" class="builder-notice" role="status"></p>
+        <button id="builder-other-minecraft" class="builder-button" type="button" hidden>Выбрать другую версию Minecraft</button>
+        <ul id="builder-mods" class="builder-list" aria-labelledby="builder-catalog-title"></ul>
+        <button id="builder-more" class="builder-button" type="button" hidden>Показать ещё</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="builder-draft" class="builder-draft" aria-labelledby="builder-draft-title" hidden>
+    <header class="builder-results-heading">
+      <div><h3 id="builder-draft-title">Черновик сборки</h3><p class="builder-meta">Выбранные дополнения хранятся до закрытия лаунчера.</p></div>
+      <div class="builder-tools">
+        <button class="builder-button" type="button" id="builder-back">В каталог</button>
+        <button class="builder-button builder-primary" type="button" id="builder-install-all" disabled>Установить всё</button>
+      </div>
+    </header>
+    <p class="builder-notice" id="builder-draft-empty">Черновик пуст. Выберите дополнение в каталоге и нажмите «Добавить в сборку».</p>
+    <ul id="builder-draft-list" class="builder-list" aria-labelledby="builder-draft-title"></ul>
+    <p class="builder-meta" id="builder-batch-status" role="status"></p>
+  </section>
+  <section id="builder-installed" class="builder-installed" aria-labelledby="builder-installed-title" hidden>
+    <header class="builder-results-heading">
+      <div><h3 id="builder-installed-title"></h3><p id="builder-installed-hint" class="builder-meta"></p></div>
+      <button class="builder-button" type="button" id="builder-refresh-files">Обновить</button>
+    </header>
+    <ul id="builder-installed-list" class="builder-list" aria-labelledby="builder-installed-title"></ul>
+    <p id="builder-files-status" class="builder-notice" role="status"></p>
+  </section>
+</div>
+<p id="builder-draft-status" class="builder-sr-only" role="status"></p>
+
+<dialog class="builder-version-dialog" id="builder-version-dialog" aria-labelledby="builder-project-title" aria-describedby="builder-project-description">
+  <header class="builder-detail-header">
+    <p class="builder-eyebrow" id="builder-project-kind"></p>
+    <span class="builder-badge" id="builder-project-source"></span>
+  </header>
+  <div class="builder-project">
+    <span class="builder-icon" id="builder-project-icon"><img alt="" decoding="async" referrerpolicy="no-referrer" hidden></span>
+    <div><h2 id="builder-project-title" tabindex="-1" autofocus></h2><p class="builder-meta" id="builder-project-author"></p></div>
+  </div>
+  <p id="builder-project-description"></p>
+  <a class="builder-link" id="builder-project-link" target="_blank" rel="noopener noreferrer" hidden>Страница проекта ↗</a>
+  <div class="builder-version-heading">
+    <label for="builder-version">Версия проекта</label>
+    <span id="builder-latest" class="builder-badge" hidden>Рекомендуемая</span>
+  </div>
+  <select id="builder-version" disabled></select>
+  <div id="builder-alternatives" hidden>
+    <label for="builder-game-versions">Версии Minecraft для этого проекта</label>
+    <select id="builder-game-versions"></select>
+    <button class="builder-button" id="builder-create-compatible" type="button">Создать сборку для другой версии</button>
+  </div>
+  <button class="builder-link" id="builder-retry-versions" type="button" hidden>Повторить загрузку версий</button>
+  <section class="builder-dependencies" aria-labelledby="builder-dependencies-title">
+    <h3 id="builder-dependencies-title">Зависимости <span class="builder-badge" id="builder-dependency-count"></span></h3>
+    <ul class="builder-list" id="builder-dependency-list"></ul>
+    <p class="builder-meta" id="builder-dependency-status" role="status"></p>
+    <label class="option builder-dependency-choice" id="builder-dependency-choice" hidden>
+      <input type="checkbox" id="builder-include-dependencies">
+      <span><strong>Скачать также необязательные зависимости</strong></span>
+    </label>
+    <p class="builder-meta">Обязательные зависимости скачиваются автоматически.</p>
+  </section>
+  <p class="builder-meta" id="builder-install-status" role="status"></p>
+  <footer>
+    <button class="builder-button" id="builder-cancel" type="button">Закрыть</button>
+    <button class="builder-button" id="builder-install" type="button" hidden disabled>Установить отдельно</button>
+    <button class="builder-button builder-primary" id="builder-add" type="button" disabled>Добавить в сборку</button>
+  </footer>
+</dialog>
+<template id="builder-mod-card">
+  <li class="builder-mod-card">
+    <button class="builder-card-details" type="button" aria-haspopup="dialog">
+      <span class="builder-icon"><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" hidden></span>
+      <span class="builder-card-copy">
+        <span class="builder-card-heading"><strong></strong><span class="builder-meta builder-card-author"></span></span>
+        <span class="builder-card-description"></span>
+        <span class="builder-card-tags"></span>
+      </span>
+    </button>
+    <div class="builder-card-side">
+      <div class="builder-card-meta">
+        <span class="builder-downloads builder-meta" title="Загрузки"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m-3-3 3 3 3-3M3 10v3h10v-3"/></svg><span></span></span>
+        <a class="builder-link builder-card-link" target="_blank" rel="noopener noreferrer" hidden>Проект ↗</a>
+      </div>
+      <div class="builder-card-actions">
+        <button class="builder-button builder-version-button" type="button" data-version aria-haspopup="dialog">
+          <span>Загрузка версии…</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </button>
+        <button class="builder-button builder-primary builder-quick-add" type="button" data-add disabled>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>Добавить в сборку</span>
+        </button>
+      </div>
+    </div>
+  </li>
+</template>
+
+<template id="builder-dependency-row">
+  <li class="builder-row">
+    <span class="builder-icon"><img alt="" decoding="async" referrerpolicy="no-referrer" hidden></span>
+    <span class="builder-row-copy"><strong></strong><span class="builder-meta"></span></span>
+    <span class="builder-badge builder-dependency-tag"></span>
+  </li>
+</template>
+
+<template id="builder-draft-row">
+  <li class="builder-row">
+    <span class="builder-icon"><img alt="" decoding="async" referrerpolicy="no-referrer" hidden></span>
+    <span class="builder-row-copy"><strong></strong><span class="builder-meta"></span></span>
+    <div class="builder-row-actions">
+      <button type="button" class="builder-button builder-version-button" data-edit aria-haspopup="dialog">
+        <span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <button type="button" class="builder-close" data-remove><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
+    </div>
+  </li>
+</template>
+
+<template id="builder-file-row">
+  <li class="builder-row builder-file-row">
+    <span class="builder-file-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6l4 4v11H5zM11 2.5v4h4M8 10h4m-4 3h4"/></svg></span>
+    <strong></strong>
+    <div class="builder-row-actions">
+      <label class="option builder-file-toggle"><span aria-hidden="true"></span><input class="switch" type="checkbox" role="switch"></label>
+      <button class="builder-button builder-remove-file" type="button" data-remove>Удалить</button>
+    </div>
+  </li>
+</template>

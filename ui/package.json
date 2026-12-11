@@ -1,0 +1,19 @@
+{
+  "name": "gmfn-launcher-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "desktop": "npm run build && cargo run --locked --manifest-path src-tauri/Cargo.toml",
+    "build": "tsc --noEmit && vite build --base=./",
+    "test": "node --experimental-strip-types --test"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "skinview3d": "^3.4.2"
+  }
+}

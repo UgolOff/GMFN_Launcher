@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Играть — GMFN Launcher</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="launcher" id="play-screen">
+      <header class="top-bar" data-tauri-drag-region="deep">
+        <span class="brand">GMFN Launcher</span>
+        <div class="window-controls" id="window-controls" hidden>
+          <button id="minimize-window" type="button" aria-label="Свернуть" title="Свернуть">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h13"/></svg>
+          </button>
+          <button id="maximize-window" type="button" aria-label="Развернуть" title="Развернуть">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect class="maximize-icon" x="4" y="4" width="12" height="12" rx="1"/>
+              <path class="restore-icon" d="M7 7V4h9v9h-3M4 7h9v9H4Z"/>
+            </svg>
+          </button>
+          <button class="close-window" id="close-window" type="button" aria-label="Закрыть окно" title="Закрыть окно">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <nav class="bottom-nav">
+        <div class="nav-tabs" role="tablist" aria-label="Разделы лаунчера">
+          <button class="nav-item" id="open-settings" type="button" role="tab" aria-label="Настройки" aria-controls="settings-panel" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 3h4l.4 2.7 1.5.9 2.6-1 2 3.4-2.1 1.7v1.8l2.1 1.7-2 3.4-2.6-1-1.5.9-.4 2.7h-4l-.4-2.7-1.5-.9-2.6 1-2-3.4 2.1-1.7v-1.8L3.5 9l2-3.4 2.6 1 1.5-.9L10 3Z"/>
+              <circle cx="12" cy="11.6" r="2.8"/>
+            </svg>
+            <span class="nav-label" aria-hidden="true"><span>Настройки</span></span>
+          </button>
+          <button class="nav-item" id="open-account" type="button" role="tab" aria-label="Аккаунты" aria-controls="accounts-panel" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 20v-1.5a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4V20"/>
+            </svg>
+            <span class="nav-label" aria-hidden="true"><span>Аккаунты</span></span>
+          </button>
+          <button class="nav-item" id="open-play" type="button" role="tab" aria-label="Играть" aria-controls="play-panel" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 6h10a3.7 3.7 0 0 1 3.6 3l1.3 6.3a2.4 2.4 0 0 1-4 2.2l-3-2.5H9.1l-3 2.5a2.4 2.4 0 0 1-4-2.2L3.4 9A3.7 3.7 0 0 1 7 6Zm.7 3.4v3.6m-1.8-1.8h3.6m5.6.9h.1m2.4-2.3h.1"/>
+            </svg>
+            <span class="nav-label" aria-hidden="true"><span>Играть</span></span>
+          </button>
+        </div>
+      </nav>
+
+      <main class="workspace">
+      <section class="screen" id="play-panel" role="tabpanel" aria-labelledby="open-play" tabindex="0">
+        <section class="hero" aria-labelledby="instance-title">
+          <img class="hero-art artwork" id="hero-art" alt="" decoding="async" referrerpolicy="no-referrer">
+          <div class="hero-copy">
+            <div aria-live="polite" aria-atomic="true">
+              <span class="selection-badge" id="selection-badge" hidden>Выбранная сборка</span>
+              <h1 id="instance-title">Библиотека пуста</h1>
+              <p id="instance-detail">Minecraft Java Edition</p>
+            </div>
+            <div class="hero-actions"><button class="launch-button" id="launch-button" type="button" disabled>
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.3a.5.5 0 0 1 .77-.42l8.35 5.7a.5.5 0 0 1 0 .84l-8.35 5.7a.5.5 0 0 1-.77-.42Z"/></svg>
+              <span>Играть</span>
+            </button>
+            <button class="add-button" id="open-instance-settings" type="button" aria-controls="demo-build-editor" hidden>Настройки сборки</button></div>
+            <div class="launch-status">
+              <p id="launcher-status" role="status"></p>
+              <progress id="launch-progress" max="100" aria-label="Прогресс текущего этапа запуска" hidden></progress>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="library-title">
+          <header class="library-heading">
+            <div class="library-label">
+              <h2 id="library-title">Версии Minecraft</h2>
+              <span class="library-count" id="library-count" aria-hidden="true">0</span>
+            </div>
+            <div class="library-tools"><button class="add-button" id="add-version" type="button" aria-haspopup="dialog">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5v11m-5.5-5.5h11"/></svg>
+              Добавить версию
+            </button></div>
+          </header>
+          <ul class="card-list" id="instance-list" aria-label="Сборки Minecraft"></ul>
+          <div class="empty-library" id="empty-library">
+            <strong>Здесь появятся ваши сборки</strong>
+            <p>Нажмите «Добавить версию», чтобы добавить первую.</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="screen" id="settings-panel" role="tabpanel" aria-labelledby="open-settings" tabindex="0" hidden>
+        <header class="hero section-hero">
+          <svg class="section-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="14" y="14" width="92" height="92" rx="24"/>
+            <path d="M34 42h52M34 60h52M34 78h52"/>
+            <circle cx="52" cy="42" r="5"/><circle cx="72" cy="60" r="5"/><circle cx="46" cy="78" r="5"/>
+          </svg>
+          <div class="hero-copy">
+            <span class="selection-badge">Параметры лаунчера</span>
+            <h1>Настройки</h1>
+            <p>Оформление лаунчера, настройки игры и каталог версий.</p>
+          </div>
+        </header>
+        <form id="settings-form" aria-labelledby="settings-title">
+          <header class="library-heading"><h2 id="settings-title">Параметры</h2></header>
+          <div class="card-list panel-cards">
+            <section class="panel-card memory-card" aria-labelledby="memory-heading">
+              <div class="memory-header">
+                <div>
+                  <h3 id="memory-heading">Оперативная память</h3>
+                  <p id="memory-description">Общий лимит для сборок без собственного ограничения.</p>
+                </div>
+                <label class="field memory-value">
+                  <input id="default-memory" type="number" min="1" max="4294967295" value="2048" aria-label="Точный лимит памяти, МиБ" required>
+                  <span aria-hidden="true">МиБ</span>
+                </label>
+              </div>
+              <input class="memory-slider" id="default-memory-slider" type="range" min="512" max="16384" step="256" value="2048"
+                aria-label="Общий лимит памяти, МиБ" aria-describedby="memory-description">
+              <small>Шаг ползунка — 256 МиБ.</small>
+            </section>
+            <section class="panel-card" aria-labelledby="sync-heading">
+              <h3 id="sync-heading">Синхронизация настроек игры</h3>
+              <label class="option sync-option">
+                <span>Переносить весь options.txt между сборками, кроме выбора ресурспаков.</span>
+                <input class="switch" type="checkbox" role="switch" id="sync-game-options" checked>
+              </label>
+            </section>
+            <section class="panel-card" aria-labelledby="window-mode-heading">
+              <h3 id="window-mode-heading">Окно Minecraft</h3>
+              <p>Режим при следующем запуске игры.</p>
+              <select class="library-layout" id="window-mode" aria-labelledby="window-mode-heading">
+                <option value="game">Как в настройках Minecraft</option>
+                <option value="windowed">В окне</option>
+                <option value="fullscreen">Во весь экран</option>
+              </select>
+            </section>
+            <section class="panel-card" aria-labelledby="discord-heading">
+              <h3 id="discord-heading">Discord Rich Presence</h3>
+              <label class="option sync-option">
+                <span>Показывать активность в Discord</span>
+                <input class="switch" type="checkbox" role="switch" id="discord-rpc" checked>
+              </label>
+            </section>
+            <section class="panel-card" aria-labelledby="filters-heading">
+              <h3 id="filters-heading">Каталог версий</h3>
+              <p>Релизы показываются всегда.</p>
+              <label class="option"><span>Снапшоты</span><input type="checkbox" id="snapshots"></label>
+              <label class="option"><span>Бета-версии</span><input type="checkbox" id="betas"></label>
+              <label class="option"><span>Альфа-версии</span><input type="checkbox" id="alphas"></label>
+            </section>
+            <section class="panel-card" aria-labelledby="layout-heading">
+              <h3 id="layout-heading">Вид библиотеки</h3>
+              <p>Как показывать сборки на экране «Играть».</p>
+              <select class="library-layout" id="library-layout" aria-labelledby="layout-heading">
+                <option value="cards">Карточки</option>
+                <option value="thumbnails">Миниатюры</option>
+                <option value="compact">Компактный</option>
+              </select>
+            </section>
+            <section class="panel-card" aria-labelledby="builder-layout-heading">
+              <h3 id="builder-layout-heading">Вид редактора сборок</h3>
+              <p>Как показывать проекты в каталоге дополнений.</p>
+              <select class="library-layout" id="builder-layout" aria-labelledby="builder-layout-heading">
+                <option value="modrinth">Как на Modrinth</option>
+                <option value="list">Компактный список</option>
+              </select>
+            </section>
+            <section class="panel-card fonts-card" aria-labelledby="fonts-heading">
+              <h3 id="fonts-heading">Шрифты лаунчера</h3>
+              <p>Шрифт можно примерить до сохранения. Поддерживаются файлы TTF, OTF, WOFF и WOFF2.</p>
+              <div class="font-options">
+                <div data-font="title">
+                  <label class="field">Заголовок «GMFN Launcher»
+                    <select class="library-layout" id="title-font">
+                      <option value="">Blocky (по умолчанию)</option>
+                      <option value="Ithaca">Ithaca</option>
+                      <option value="Inter">Inter</option>
+                      <option value="custom" hidden></option>
+                    </select>
+                  </label>
+                  <button class="add-button" type="button" aria-label="Выбрать файл шрифта заголовка">Выбрать файл</button>
+                  <input id="title-font-file" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
+                  <p class="font-status" aria-live="polite"></p>
+                </div>
+                <div data-font="interface">
+                  <label class="field">Интерфейс
+                    <select class="library-layout" id="interface-font">
+                      <option value="">Ithaca (по умолчанию)</option>
+                      <option value="Inter">Inter</option>
+                      <option value="custom" hidden></option>
+                    </select>
+                  </label>
+                  <button class="add-button" type="button" aria-label="Выбрать файл шрифта интерфейса">Выбрать файл</button>
+                  <input id="interface-font-file" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
+                  <p class="font-status" aria-live="polite"></p>
+                </div>
+              </div>
+            </section>
+            <section class="panel-card colors-card" aria-labelledby="colors-heading">
+              <h3 id="colors-heading">Цвета лаунчера</h3>
+              <p>Изменения видны сразу.</p>
+              <div class="color-options">
+                <div><label class="option"><span>Верхняя панель</span><input id="titlebar-color" type="color" value="#34516e"></label></div>
+                <div><label class="option"><span>Акцент</span><input id="accent-color" type="color" value="#9bbfe7"></label></div>
+                <div>
+                  <label class="option"><span>Обводка окна</span><input id="outline-color" type="color" value="#edf3fa"></label>
+                  <label class="option"><span>Показывать обводку</span><input class="switch" id="show-outline" type="checkbox" role="switch" checked></label>
+                </div>
+                <div>
+                  <label class="option"><span>Текст заголовка</span><input id="heading-color" type="color" value="#ffffff"></label>
+                  <label class="option"><span>Показывать заголовок</span><input class="switch" id="show-heading" type="checkbox" role="switch" checked></label>
+                </div>
+              </div>
+              <button class="add-button reset-colors" id="reset-colors" type="button">Вернуть цвета по умолчанию</button>
+            </section>
+          </div>
+          <footer class="screen-actions" id="settings-changes" hidden>
+            <strong>Несохранённые настройки</strong>
+            <p role="status"></p>
+            <button class="add-button" type="button" id="discard-settings">Сбросить</button>
+            <button class="launch-button" type="submit" disabled>Сохранить</button>
+          </footer>
+        </form>
+        <form class="panel-card profile-details" id="directory-form" aria-labelledby="directory-heading">
+          <h3 id="directory-heading">Папка данных лаунчера</h3>
+          <p>В пустую папку будут скопированы сборки, миры, Java и загрузки. Исходная копия сохранится. Если выбрать прежнюю папку, откроется её библиотека.</p>
+          <label class="field">Путь к папке<input id="data-directory" required spellcheck="false" autocomplete="off"></label>
+          <div><button class="add-button" id="pick-directory" type="button" disabled>Выбрать папку…</button> <button class="launch-button" type="submit" disabled>Использовать папку</button></div>
+          <p role="status"></p>
+        </form>
+      </section>
+
+      <section class="screen" id="accounts-panel" role="tabpanel" aria-labelledby="open-account" tabindex="0" hidden>
+        <header class="hero section-hero">
+          <svg class="section-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="14" y="14" width="92" height="92" rx="24"/>
+            <circle cx="60" cy="48" r="12"/><path d="M36 85v-3a14 14 0 0 1 14-14h20a14 14 0 0 1 14 14v3"/>
+          </svg>
+          <div class="hero-copy">
+            <span class="selection-badge">Minecraft Java Edition</span>
+            <h1>Аккаунты</h1>
+            <p>Войдите через Microsoft или добавьте локальный ник. При входе со встроенным ID Microsoft покажет приложение «Prism Launcher». Профиль сохранится в GMFN.</p>
+            <div class="hero-actions">
+              <button class="launch-button" id="microsoft-login" type="button" disabled>Войти через Microsoft</button>
+              <button class="add-button" id="device-login" type="button" disabled>Войти по коду</button>
+              <button class="add-button" id="cancel-login" type="button" hidden>Отменить вход</button>
+              <button class="add-button" id="open-wardrobe" type="button">Открыть гардероб</button>
+            </div>
+            <p id="login-status" role="status"></p>
+          </div>
+        </header>
+        <section aria-labelledby="profiles-heading">
+          <header class="library-heading"><h2 id="profiles-heading">Профили</h2></header>
+          <div class="panel-card profile-details">
+            <label>Профиль для запуска <select class="library-layout" id="saved-accounts" disabled></select></label>
+            <div><button class="add-button" type="button" id="remove-account" disabled>Удалить профиль</button></div>
+            <p role="status" id="profile-status"></p>
+          </div>
+          <form class="panel-card profile-details" id="account-form">
+            <label class="field">Ник в Minecraft<input id="nickname" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" required autocomplete="off"></label>
+            <small>От 1 до 16 латинских букв, цифр или подчёркиваний.</small>
+            <footer class="screen-actions">
+              <p role="status"></p>
+              <button class="launch-button" type="submit" disabled>Добавить и выбрать ник</button>
+            </footer>
+          </form>
+        </section>
+      </section>
+      </main>
+
+      <dialog class="wide-dialog pack-dialog" id="pack-dialog" aria-labelledby="pack-title">
+        <h2 id="pack-title">Импорт по ссылке</h2>
+        <label class="field">Ссылка GMFN<textarea id="pack-link" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+        <div id="pack-summary"></div><ul id="pack-files"></ul><p role="status"></p>
+        <footer><button type="button" class="add-button" data-close>Закрыть</button><button type="button" class="add-button" id="pack-local" hidden>Выбрать локальные файлы…</button><button type="button" class="launch-button" id="pack-action">Посмотреть состав</button></footer>
+      </dialog>
+      <dialog class="wide-dialog pack-dialog" id="mod-review" aria-labelledby="mod-review-title">
+        <h2 id="mod-review-title">Проверка модов перед запуском</h2>
+        <p>Хеш подтверждает совпадение файлов. Разрешение на запуск самописного мода сохраняется в этой сборке и не передаётся ссылкой.</p>
+        <ul></ul><p role="status"></p><footer><button type="button" class="add-button" data-close>Закрыть</button></footer>
+      </dialog>
+      <dialog class="wide-dialog" id="catalog-dialog" aria-labelledby="catalog-title">
+        <form id="catalog-form">
+          <header class="dialog-heading">
+            <span class="selection-badge">Minecraft Java Edition</span>
+            <h2 id="catalog-title">Добавить версию</h2>
+            <p>Выберите тип сборки и версию Minecraft.</p>
+          </header>
+          <fieldset class="loader-picker">
+            <legend>Тип сборки</legend>
+            <div class="loader-options">
+              <label class="loader-option" data-loader="vanilla">
+                <input type="radio" name="loader" value="vanilla" checked>
+                <span class="loader-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path fill="#8c6041" d="M2 7l10 5v10L2 17z"/>
+                    <path fill="#6d4934" d="M12 12l10-5v10l-10 5z"/>
+                    <path fill="#5c924c" d="M2 7l10 5v3l-4-2v1l-3-1.5v-1L2 10z"/>
+                    <path fill="#467a3c" d="M12 12l10-5v3l-3 1.5v1L16 14v-1l-4 2z"/>
+                    <path fill="#8dc76e" d="M2 7 12 2l10 5-10 5z"/>
+                  </svg>
+                </span>
+                <strong>Vanilla</strong>
+              </label>
+              <label class="loader-option" data-loader="fabric">
+                <input type="radio" name="loader" value="fabric">
+                <!-- https://fabricmc.net/assets/logo.png -->
+                <span class="loader-mark" aria-hidden="true"><img src="./assets/fabric.png" alt=""></span>
+                <strong>Fabric</strong>
+              </label>
+              <label class="loader-option" data-loader="forge">
+                <input type="radio" name="loader" value="forge">
+                <span class="loader-mark" aria-hidden="true"><img src="./assets/forge.svg" alt=""></span>
+                <strong>Forge</strong>
+              </label>
+              <label class="loader-option" data-loader="neoforge">
+                <input type="radio" name="loader" value="neoforge">
+                <!-- https://github.com/neoforged/NeoForge/blob/HEAD/src/main/resources/assets/neoforge/textures/gui/sprites/icon/neo_logo.png -->
+                <span class="loader-mark" aria-hidden="true"><img src="./assets/neoforge.png" alt=""></span>
+                <strong>NeoForge</strong>
+              </label>
+              <label class="loader-option" data-loader="quilt">
+                <input type="radio" name="loader" value="quilt">
+                <!-- https://github.com/QuiltMC/art/blob/master/brand/128png/quilt_logo_transparent.png -->
+                <span class="loader-mark" aria-hidden="true"><img src="./assets/quilt.png" alt=""></span>
+                <strong>Quilt</strong>
+              </label>
+              <button class="loader-option" id="import-pack" type="button" aria-haspopup="dialog" aria-controls="pack-dialog" title="Импорт сборки по ссылке GMFN">
+                <span class="loader-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></span>
+                <strong>Импорт</strong>
+              </button>
+            </div>
+          </fieldset>
+          <label>Поиск по версии<input id="version-search" type="search" placeholder="Например, 1.21.4" autofocus></label>
+          <label>Каталог Mojang<select id="versions" size="6" required></select></label>
+          <label><span>Название сборки <small>(необязательно)</small></span><input id="build-name" maxlength="128"></label>
+          <p role="status"></p>
+          <div data-name-conflict hidden><button class="add-button" type="button" data-numbered-name></button> <button class="add-button" type="button" data-edit-name>Изменить название</button></div>
+          <footer><button type="button" class="add-button" data-close>Закрыть</button><button class="launch-button" type="submit" disabled>Добавить</button></footer>
+        </form>
+      </dialog>
+      <div class="instance-menu" id="instance-menu" popover role="group" aria-labelledby="instance-menu-title">
+        <p id="instance-menu-title"></p>
+        <button id="edit-instance-settings" type="button" autofocus>Настройки сборки</button>
+        <button id="share-instance" type="button">Поделиться сборкой</button>
+        <button id="review-mods" type="button">Проверить моды</button>
+        <button id="open-game-folder" type="button">Открыть игровую папку</button>
+        <button id="rename-instance" type="button">Переименовать</button>
+        <button id="choose-banner" type="button">Выбрать шапку</button>
+        <button id="reset-banner" type="button">Вернуть стандартную шапку</button>
+        <button id="remove-instance" type="button" aria-haspopup="dialog" aria-controls="remove-instance-dialog">Удалить сборку</button>
+      </div>
+      <input id="banner-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+
+      <dialog id="rename-dialog" aria-labelledby="rename-title">
+        <form>
+          <h2 id="rename-title">Переименовать сборку</h2>
+          <label>Название сборки<input id="rename-name" maxlength="128" required autofocus></label>
+          <p role="status"></p>
+          <div data-name-conflict hidden><button class="add-button" type="button" data-numbered-name></button> <button class="add-button" type="button" data-edit-name>Изменить название</button></div>
+          <footer><button type="button" class="add-button" data-close>Закрыть</button><button class="launch-button" type="submit">Сохранить</button></footer>
+        </form>
+      </dialog>
+      <dialog id="stop-dialog" aria-labelledby="stop-title">
+        <form method="dialog"><h2 id="stop-title">Завершить Minecraft?</h2><p>Несохранённые изменения мира могут быть потеряны. Для обычного выхода используйте меню игры.</p>
+        <footer><button class="add-button" value="cancel" autofocus>Отмена</button><button class="launch-button" value="stop">Завершить игру</button></footer></form>
+      </dialog>
+      <dialog id="remove-instance-dialog" aria-labelledby="remove-instance-title" aria-describedby="remove-instance-warning">
+        <form>
+          <h2 id="remove-instance-title">Удалить сборку?</h2>
+          <p id="remove-instance-warning">Сборка «<strong id="remove-instance-name"></strong>» и её файлы, включая миры, моды и настройки, будут удалены безвозвратно.</p>
+          <p role="status"></p>
+          <footer><button class="add-button" type="button" data-close autofocus>Отмена</button><button class="launch-button" type="submit">Удалить</button></footer>
+        </form>
+      </dialog>
+      <dialog class="wide-dialog" id="instance-settings-dialog" aria-labelledby="instance-settings-title">
+        <form id="instance-memory-form">
+          <section class="panel-card memory-card" aria-labelledby="instance-memory-title">
+            <div class="memory-header">
+              <div>
+                <h3 id="instance-memory-title">Оперативная память</h3>
+                <p id="current-default-memory"></p>
+              </div>
+              <label class="field memory-value">
+                <input id="instance-memory" type="number" min="1" max="4294967295" value="2048" aria-label="Точный лимит памяти сборки, МиБ" required disabled>
+                <span aria-hidden="true">МиБ</span>
+              </label>
+            </div>
+            <label class="option memory-inherit">
+              <input id="use-default-memory" type="checkbox" aria-controls="instance-memory instance-memory-slider" checked>
+              <span>Использовать значения по умолчанию</span>
+            </label>
+            <input class="memory-slider" id="instance-memory-slider" type="range" min="512" max="16384" step="256" value="2048"
+              aria-label="Лимит памяти сборки, МиБ" aria-describedby="current-default-memory" disabled>
+            <small>Шаг ползунка — 256 МиБ.</small>
+          </section>
+          <p role="status"></p>
+          <footer>
+            <button type="button" class="add-button" data-close>Закрыть</button>
+            <span id="instance-memory-changes" hidden><strong>Несохранённые настройки</strong>
+              <button class="add-button" id="discard-instance-memory" type="button">Сбросить</button>
+              <button class="launch-button" type="submit">Сохранить</button>
+            </span>
+          </footer>
+        </form>
+      </dialog>
+
+      <template id="instance-card">
+        <li>
+          <button class="instance-card" type="button" aria-pressed="false">
+            <span class="card-thumbnail">
+              <img class="artwork" alt="" draggable="false" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+            </span>
+            <span class="card-selection" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3.4 8 3 3 6.2-6"/></svg>
+            </span>
+            <span class="card-caption">
+              <span class="card-title"></span>
+              <span class="card-detail"></span>
+            </span>
+          </button>
+        </li>
+      </template>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

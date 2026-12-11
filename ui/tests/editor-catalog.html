@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Проверка каталога и карточек модов</title>
+<pre id="result">Проверка…</pre>
+<iframe title="Редактор сборки" style="width: 100%; height: 640px; border: 0"></iframe>
+<script type="module">
+  import { mockIPC } from '@tauri-apps/api/mocks';
+  import { connectEditor } from '/src/builder/desktop-editor.ts';
+
+  const result = document.querySelector('#result'), frame = document.querySelector('iframe');
+  const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path fill="orange" d="M0 0h1v1H0z"/></svg>');
+  const card = { title: 'Automation Mod', description: 'Автоматизирует производство.', icon_url: icon };
+  const legacy = { title: 'Older Mod', description: 'Описание из Modrinth.', icon_url: icon };
+  const modrinth = { title: 'Modrinth Mod', description: 'Мод из Modrinth.', icon_url: icon,
+    project_id: 'modrinth-mod', slug: 'modrinth-mod', author: 'Test', downloads: 10, display_categories: [] };
+  const files = [{ fileName: 'older.jar.disabled', enabled: false, project: { source: 'modrinth', id: 'old' } }];
+  const legacyRequest = Promise.withResolvers();
+  let search, unavailable = false, versionReads = 0;
+  const installs = [];
+  function installed() {
+    if (!files.some(f => f.project.id === '42')) files.push({ fileName: 'automation.jar', enabled: true, project: { source: 'curseforge', id: '42', card } });
+    return ['automation.jar'];
+  }
+  mockIPC((command, args) => {
+    switch (command) {
+      case 'content_files': return args.kind === 'mod' ? files.slice() : [];
+      case 'content_project_cards':
+        check(args.source === 'modrinth' && args.projects.join() === 'old', 'Ожидался запрос метаданных старого мода');
+        return legacyRequest.promise;
+      case 'curse_categories': return { data: [
+        { id: 6, name: 'Моды', parentCategoryId: 0, isClass: true, displayIndex: 0 },
+        { id: 8, name: 'Автоматика', parentCategoryId: 7, displayIndex: 1 },
+        { id: 7, name: 'Техника', parentCategoryId: 6, displayIndex: 2 },
+        ...Array.from({ length: 9 }, (_, i) => ({ id: 10 + i, name: `Категория ${i + 1}`, parentCategoryId: 6, displayIndex: 3 + i })),
+      ] };
+      case 'catalog': return { versions: [{ id: '1.21.4' }, { id: '1.20.1' }] };
+      case 'browse_curseforge':
+        search = args.options;
+        if (unavailable) throw new Error('Каталог недоступен');
+        if (search.kind === null) return { data: [], pagination: { totalCount: 0 } };
+        return { data: [{ id: 42, slug: 'automation', name: card.title, summary: card.description,
+          logo: { url: icon }, authors: [], categories: [], downloadCount: 10, dateModified: '2025-02-01' }], pagination: { totalCount: 1 } };
+      case 'curseforge_versions':
+        check(args.id === 'test' && args.kind === 'mod' && args.project === '42' && args.offset === null, 'Карточка должна запросить рекомендованный файл для открытой сборки');
+        ++versionReads;
+        return { versions: [{ versionId: '4', displayName: '1.0', dependencies: [{ modId: 18, relationType: 2 }] }], nextOffset: null };
+      case 'content_install':
+        check(args.id === 'test' && args.source === 'curseforge' && args.kind === 'mod' && args.project === '42' && args.version === null,
+          'Установка мода CurseForge должна подбирать файл для открытой сборки');
+        installs.push('direct');
+        return installed();
+      case 'content_install_draft':
+        check(args.id === 'test' && args.items.length === 1 && args.items[0].source === 'curseforge'
+          && args.items[0].projectId === '42' && args.items[0].versionId === null && args.items[0].includeDependencies,
+          'Установка с необязательными зависимостями должна подбирать файл автоматически');
+        installs.push('with-optional');
+        return installed();
+      default: throw new Error(`Неожиданная команда ${command}`);
+    }
+  });
+
+  const fetchPage = window.fetch;
+  window.fetch = (url, ...args) => {
+    const { origin, pathname } = new URL(url, location.href);
+    if (origin !== 'https://api.modrinth.com') return fetchPage(url, ...args);
+    return Promise.resolve(Response.json(pathname.endsWith('/version')
+      ? [{ id: 'v1', project_id: modrinth.project_id, version_number: '2.0', game_versions: ['1.21.4'], loaders: ['fabric'], files: [{ filename: 'example.jar' }], dependencies: [] }]
+      : { hits: [modrinth], total_hits: 1 }));
+  };
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  function check(ok, message) { if (!ok) throw new Error(message); }
+  const find = selector => frame.contentDocument.querySelector(selector);
+  function checkCard(row, expected) {
+    check(row?.querySelector('strong').textContent === expected.title, 'Неверное название мода');
+    check(row.querySelector('.collection-row-description').textContent === expected.description, 'Нет краткого описания');
+    const image = row.querySelector('img');
+    check(!image.hidden && image.src === expected.icon_url, 'Нет изображения проекта');
+  }
+
+  try {
+    await new Promise(resolve => { frame.onload = resolve; frame.src = '/editor.html'; });
+    connectEditor(frame, { id: 'test', versionId: '1.21.4', loader: { kind: 'fabric', version: '0.16.10' } }, {
+      getMemory: () => 2048, library: () => [], contentChanged: async () => {},
+    });
+    find('.sections [data-kind=mod]').click();
+    find('[data-source=curseforge]').click();
+    await tick();
+    const filters = find('.sidebar .sources + #filters');
+    check(filters?.contains(find('#categories')) && filters.contains(find('#cf-chips')) && filters.contains(find('#sort')) && !filters.hasAttribute('popover'), 'Фильтры должны быть в колонке под источниками');
+    filters.open = true;
+    const category = find('#categories summary');
+    check(category?.textContent === 'Техника' && !find('#categories input[value="6"]'), 'Класс каталога попал в список категорий');
+    category.click();
+    find('#categories input[value="8"]').click();
+    const sort = find('#sort'); sort.value = 'newest'; sort.dispatchEvent(new Event('change'));
+    check(search.categories.join() === '8' && search.sort === 'newest' && search.gameVersion === '1.21.4', 'Фильтры не дошли до поиска');
+    find('#cf-chips button').click();
+    check(!search.categories.length, 'Фильтр нельзя снять');
+    const categories = [...frame.contentDocument.querySelectorAll('#categories input')];
+    for (const input of categories) input.click();
+    check(search.categories.length === 10 && categories.filter(input => input.disabled).length === 1, 'Превышен лимит категорий CurseForge');
+    find('#reset').click();
+    check(!search.categories.length && search.sort === 'relevance' && categories.every(input => !input.disabled), 'Сброс не очистил фильтры');
+    await tick();
+
+    check(!versionReads && !find('#projects .cf-file-version') && find('#cf-minecraft-version').hidden, 'В списке модов CurseForge остался выбор версии');
+    find('#projects .project-action').click(); await tick();
+    check(!versionReads && installs.join() === 'direct', 'Кнопка в списке должна устанавливать сразу');
+    find('#projects .project-name').click(); await tick();
+    const projectDialog = find('#project-dialog');
+    check(projectDialog.open && find('#project-dialog select').hidden && find('#project-dialog-install span').textContent === 'Установить', 'Карточка мода CurseForge предлагает выбрать версию');
+    const optional = projectDialog.querySelector('input[type=checkbox]');
+    check(versionReads === 1 && !optional.parentElement.hidden, 'Нет необязательных зависимостей рекомендованного файла');
+    optional.click(); find('#project-dialog-install').click(); await tick();
+    check(installs.join() === 'direct,with-optional' && !projectDialog.open, 'Установка из карточки не завершилась');
+    find('#collection-button').click(); await tick();
+    check(!find('#draft-mods li'), 'Мод CurseForge попал в черновик вместо установки');
+    checkCard(find('#downloaded-mods li:has(input:checked)'), card);
+    const oldSwitch = find('#downloaded-mods input:not(:checked)');
+    legacyRequest.resolve({ old: legacy }); await tick();
+    checkCard(oldSwitch.closest('li'), legacy);
+    check(find('#downloaded-mods input:not(:checked)') === oldSwitch, 'Обновление карточки заменило переключатель');
+
+    unavailable = true;
+    find('#back-to-catalog').click(); await tick();
+    const website = find('.results-scroll a');
+    check(!website.hidden && website.href === 'https://www.curseforge.com/minecraft/mc-mods', 'Нет ссылки на сайт при ошибке CurseForge');
+
+    unavailable = false;
+    find('.sections [data-kind=modpack]').click(); await tick();
+    const game = find('#cf-minecraft-version'); game.value = '1.20.1'; game.dispatchEvent(new Event('change'));
+    check(search.kind === null && search.gameVersion === '1.20.1', 'Версия Minecraft не дошла до поиска сборок');
+    find('#cf-chips button').click();
+    check(search.gameVersion === null, 'Фильтр версии Minecraft нельзя снять');
+    find('.sections [data-kind=mod]').click();
+    find('[data-source=modrinth]').click(); await tick();
+    check(find('.search-controls #sort') === sort, 'Сортировка Modrinth должна остаться рядом с поиском');
+    find('#projects .project-action').click(); await tick();
+    find('#collection-button').click();
+    checkCard(find('#draft-mods li'), modrinth);
+    check(find('#draft-mods li button').textContent === 'Версия', 'В черновике Modrinth исчез выбор версии');
+    result.textContent = 'OK';
+  } catch (error) {
+    result.textContent = String(error);
+    throw error;
+  } finally { window.fetch = fetchPage; }
+</script>
+</html>
