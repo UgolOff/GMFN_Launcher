@@ -1,0 +1,210 @@
+<svg class="demo-icons" width="0" height="0" aria-hidden="true">
+  <symbol id="demo-microsoft" viewBox="0 0 24 24">
+    <path fill="#f25022" d="M2 2h9v9H2z"/><path fill="#7fba00" d="M13 2h9v9h-9z"/>
+    <path fill="#00a4ef" d="M2 13h9v9H2z"/><path fill="#ffb900" d="M13 13h9v9h-9z"/>
+  </symbol>
+  <symbol id="demo-local" viewBox="0 0 24 24">
+    <path fill="currentColor" opacity=".52" d="M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z"/>
+    <path d="m2 2 20 20" stroke="#151f2d" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="m2 2 20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="demo-ely" viewBox="0 0 24 24">
+    <rect x="2" y="2" width="20" height="20" rx="5" fill="#207e5c"/>
+    <path d="M8 7h8v2.4h-5.3v2.3h4.5v2.3h-4.5v2.6H16V19H8V7Z" fill="#ecfff6"/>
+  </symbol>
+  <symbol id="demo-hanger" viewBox="0 0 24 24">
+    <path d="M9 7a3 3 0 1 1 4.8 2.4l-1.3 1a1.3 1.3 0 0 0-.5 1v.6l8.7 5a1.6 1.6 0 0 1-.8 3H4.1a1.6 1.6 0 0 1-.8-3L12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<template id="demo-card-details">
+  <span class="demo-card-loader" aria-hidden="true"></span>
+  <span class="demo-card-meta">
+    <span class="demo-card-chip"></span>
+    <span class="demo-card-playtime">Наиграно: <span></span></span>
+  </span>
+</template>
+
+<header class="hero section-hero demo-banner demo-settings-banner">
+  <div class="sb-aurora" aria-hidden="true"></div>
+  <div class="sb-particles" aria-hidden="true"></div>
+  <div class="sb-gear-rig" aria-hidden="true">
+    <div class="sb-gear-halo"></div>
+    <div class="sb-gear-pulse"></div>
+    <div class="sb-gear-main-wrap">
+      <svg class="gear-santa-hat" viewBox="0 0 120 90" aria-hidden="true">
+        <defs>
+          <linearGradient id="gmfn-hat-red" x1="15%" y1="10%" x2="85%" y2="85%">
+            <stop offset="0%" stop-color="#f24957"/>
+            <stop offset="55%" stop-color="#cc2735"/>
+            <stop offset="100%" stop-color="#8f1622"/>
+          </linearGradient>
+          <linearGradient id="gmfn-hat-fur" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="100%" stop-color="#d5e6f7"/>
+          </linearGradient>
+        </defs>
+        <path d="M18 66 C22 28, 52 8, 86 18 C100 22, 108 32, 104 42 C96 36, 86 38, 82 48 C79 56, 80 62, 82 66 Z" fill="url(#gmfn-hat-red)"/>
+        <path d="M30 56 C35 30, 56 17, 84 22" fill="none" stroke="#ff8590" stroke-width="4" stroke-linecap="round" opacity=".36"/>
+        <path d="M10 68 C10 58, 22 55, 30 57 C38 53, 52 53, 60 56 C69 54, 83 56, 88 64 C92 71, 86 78, 76 76 C65 79, 51 79, 41 76 C31 79, 14 78, 10 68 Z" fill="url(#gmfn-hat-fur)"/>
+        <circle cx="106" cy="41" r="10.5" fill="url(#gmfn-hat-fur)"/>
+      </svg>
+      <svg class="sb-gear-main" viewBox="0 0 104 104">
+        <path fill="currentColor" fill-rule="evenodd" d="M45 5h14l3 12 8 3 11-7 10 10-7 11 3 8 12 3v14l-12 3-3 8 7 11-10 10-11-7-8 3-3 12H45l-3-12-8-3-11 7-10-10 7-11-3-8-12-3V45l12-3 3-8-7-11 10-10 11 7 8-3 3-12Zm7 25a22 22 0 1 0 0 44 22 22 0 0 0 0-44Z"/>
+      </svg>
+    </div>
+    <div class="sb-gear-sat-wrap">
+      <svg class="sb-gear-sat" viewBox="0 0 66.56 66.56"></svg>
+    </div>
+  </div>
+  <div class="demo-banner-copy">
+    <h1 id="demo-settings-title">Настройки</h1>
+    <p class="demo-banner-description">Настройте все по вашему вкусу.</p>
+  </div>
+  <div class="sb-clockwork-right" aria-hidden="true">
+    <svg viewBox="0 0 380 242" preserveAspectRatio="xMaxYMid slice">
+      <g class="sb-arc-outer">
+        <path class="sb-arc" stroke-width="1.2" d="M 188 173 A 122 122 0 0 1 325 73"/>
+        <circle class="sb-node" cx="188" cy="173" r="2.5"/>
+        <circle class="sb-node" cx="325" cy="73" r="2.2"/>
+      </g>
+      <g class="sb-arc-inner">
+        <path class="sb-arc" stroke-width="1.3" d="M 209 169 A 102 102 0 0 1 301 92"/>
+        <circle class="sb-node" cx="209" cy="169" r="2.1"/>
+      </g>
+      <g class="sb-right-lg"></g>
+      <g class="sb-right-md"></g>
+    </svg>
+  </div>
+  <div class="sb-sheen" aria-hidden="true"></div>
+  <div class="sb-top-glint" aria-hidden="true"></div>
+</header>
+
+<search class="demo-settings-search">
+  <label class="field">Поиск по настройкам
+    <input id="demo-settings-search" type="search" placeholder="Например, память или шрифт" autocomplete="off">
+  </label>
+  <p role="status"></p>
+</search>
+
+<nav class="demo-settings-nav" aria-label="Категории настроек">
+  <a class="add-button" href="#demo-game-settings">Игра</a>
+  <a class="add-button" href="#demo-appearance-settings">Оформление</a>
+  <a class="add-button" href="#demo-data-settings">Данные</a>
+  <a class="add-button" href="#demo-statistics">Статистика</a>
+</nav>
+
+<div class="demo-settings-groups">
+  <section class="demo-settings-group" aria-labelledby="demo-game-settings">
+    <header class="library-heading"><h2 id="demo-game-settings" tabindex="-1">Игра</h2></header>
+    <div class="card-list panel-cards" data-settings-cards="memory-heading sync-heading window-mode-heading discord-heading instance-rename-heading filters-heading"></div>
+  </section>
+  <section class="demo-settings-group" aria-labelledby="demo-appearance-settings">
+    <header class="library-heading"><h2 id="demo-appearance-settings" tabindex="-1">Оформление</h2></header>
+    <div class="card-list panel-cards" data-settings-cards="theme-mode-heading layout-heading builder-layout-heading fonts-heading colors-heading"></div>
+  </section>
+</div>
+
+<section class="demo-settings-group" aria-labelledby="demo-data-settings">
+  <header class="library-heading"><h2 id="demo-data-settings" tabindex="-1">Данные</h2></header>
+</section>
+
+<section class="demo-settings-group demo-statistics" aria-labelledby="demo-statistics">
+  <header class="library-heading"><h2 id="demo-statistics" tabindex="-1">Статистика</h2></header>
+  <p class="demo-statistics-note">Время в игре считается с момента запуска Minecraft.</p>
+  <dl class="demo-statistics-summary">
+    <div class="panel-card"><dt>Всего наиграно</dt><dd id="demo-total-playtime"></dd></div>
+    <div class="panel-card"><dt>Самая популярная версия</dt><dd id="demo-popular-version"></dd></div>
+  </dl>
+  <div class="panel-card demo-version-statistics">
+    <h3 id="demo-version-launches">Запуски по версиям</h3>
+    <table aria-labelledby="demo-version-launches">
+      <thead>
+        <tr><th scope="col">Версия Minecraft</th><th scope="col">Запусков</th><th scope="col">Последний заход</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="demo-no-version-launches" hidden>Пока нет запусков.</p>
+  </div>
+</section>
+
+<div class="demo-memory-scale">
+  <div class="demo-memory-track" aria-hidden="true"></div>
+  <div class="demo-memory-ticks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+</div>
+
+<header class="hero section-hero demo-banner demo-account-banner">
+  <div class="demo-account-scene" aria-hidden="true">
+    <canvas width="320" height="220"></canvas>
+    <canvas class="demo-flat-skin" width="32" height="22" hidden></canvas>
+  </div>
+  <div class="demo-banner-copy" aria-live="polite" aria-atomic="true">
+    <p class="demo-kicker">Аккаунты</p>
+    <h1>Добро пожаловать,<strong id="demo-profile-name"></strong></h1>
+    <span class="demo-active-profile"><span id="demo-profile-kind"></span></span>
+  </div>
+</header>
+
+<section class="demo-profiles" aria-labelledby="demo-profiles-title">
+  <header class="demo-profiles-heading">
+    <div>
+      <h2 id="demo-profiles-title">Выбор аккаунта</h2>
+      <p>Какой профиль использовать для запуска Minecraft?</p>
+    </div>
+  </header>
+  <div class="demo-account-tabs" role="tablist" aria-label="Тип аккаунта">
+    <button type="button" role="tab" id="demo-tab-microsoft" aria-controls="demo-microsoft-panel" aria-selected="true" aria-label="Лицензионные аккаунты">
+      <svg aria-hidden="true"><use href="#demo-microsoft"/></svg> Лицензионные
+    </button>
+    <button type="button" role="tab" id="demo-tab-local" aria-controls="demo-local-panel" aria-selected="false" aria-label="Локальные аккаунты" tabindex="-1">
+      <svg aria-hidden="true"><use href="#demo-local"/></svg> Локальные
+    </button>
+  </div>
+  <div class="demo-account-layout" id="demo-microsoft-panel" role="tabpanel" aria-labelledby="demo-tab-microsoft">
+    <fieldset id="demo-microsoft-list" class="demo-account-list" aria-label="Лицензионные профили"></fieldset>
+    <aside class="demo-account-side">
+      <h3><svg aria-hidden="true"><use href="#demo-microsoft"/></svg> Аккаунт Microsoft</h3>
+      <p>Для Realms и серверов, где требуется лицензия Minecraft: Java Edition.</p>
+      <button class="add-button demo-wardrobe-button" id="demo-open-wardrobe" type="button" hidden>
+        <svg aria-hidden="true"><use href="#demo-hanger"/></svg> Гардероб
+      </button>
+    </aside>
+  </div>
+  <div class="demo-account-layout" id="demo-local-panel" role="tabpanel" aria-labelledby="demo-tab-local" hidden>
+    <fieldset id="demo-local-list" class="demo-account-list" aria-label="Локальные профили"></fieldset>
+    <div class="demo-local-forms">
+      <form id="demo-nickname-form" class="demo-account-side">
+        <h3><svg aria-hidden="true"><use href="#demo-local"/></svg> Добавить локальный ник</h3>
+        <label class="field">Ник в Minecraft
+          <input name="nickname" required maxlength="16" pattern="[A-Za-z0-9_]{1,16}" spellcheck="false" autocomplete="off" placeholder="Например, Builder">
+        </label>
+        <button type="submit" class="add-button">Добавить и выбрать</button>
+      </form>
+      <form id="demo-ely-form" class="demo-account-side">
+        <h3><svg aria-hidden="true"><use href="#demo-ely"/></svg> Вход через Ely.by</h3>
+        <p>По желанию — для отображения скина без лицензии (1.7.6+).</p>
+        <label class="field">Ник или E-mail
+          <input id="ely-login" name="login" required maxlength="120" spellcheck="false" autocomplete="username" placeholder="Ник или почта Ely.by">
+        </label>
+        <label class="field">Пароль
+          <input id="ely-password" name="password" type="password" required autocomplete="current-password" placeholder="Пароль аккаунта">
+        </label>
+        <label class="field" id="ely-totp-field" hidden>Одноразовый код 2FA
+          <input id="ely-totp" name="totp" inputmode="numeric" maxlength="12" spellcheck="false" autocomplete="one-time-code" placeholder="Код подтверждения">
+        </label>
+        <div class="demo-ely-actions">
+          <button type="submit" class="add-button" id="ely-submit">Войти через Ely.by</button>
+          <button type="button" class="add-button" id="open-ely-skins">Скины на Ely.by</button>
+        </div>
+        <p role="status" id="ely-status"></p>
+      </form>
+    </div>
+  </div>
+  <template id="demo-account-option">
+    <label class="demo-account-option">
+      <input type="radio" name="demo-active-account">
+      <span class="demo-account-avatar" aria-hidden="true"><canvas width="8" height="8"></canvas><svg><use href="#demo-local"/></svg></span>
+      <span class="demo-account-info"><strong></strong><small><svg aria-hidden="true"><use/></svg><span></span></small></span>
+    </label>
+  </template>
+</section>

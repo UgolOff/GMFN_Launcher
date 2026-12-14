@@ -1,0 +1,3 @@
+[target.'cfg(all(windows, target_env = "gnu", target_abi = ""))']
+# MinGW on PATH can add a second Windows manifest and hide Tauri's Common Controls 6 dependency.
+rustflags = ["-C", "link-self-contained=yes"]

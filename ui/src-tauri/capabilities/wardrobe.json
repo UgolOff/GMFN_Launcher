@@ -1,0 +1,5 @@
+{
+  "identifier": "wardrobe",
+  "windows": ["wardrobe-*"],
+  "permissions": ["core:default"]
+}

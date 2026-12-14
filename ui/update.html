@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Обновления — GMFN Launcher</title>
+  <link rel="stylesheet" href="./update.css">
+</head>
+<body>
+  <main class="update-window" aria-label="Обновление лаунчера">
+    <header class="update-titlebar" data-tauri-drag-region="deep">
+      <span class="update-brand">GMFN Launcher</span>
+      <span class="update-caption">Обновления</span>
+    </header>
+    <div aria-live="polite">
+      <section class="update-panel" id="update-checking" aria-labelledby="update-checking-title">
+        <div class="update-heading">
+          <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>
+          </svg>
+          <div>
+            <h1 id="update-checking-title">Проверка обновлений…</h1>
+            <p id="update-checking-description">Ищем новую версию лаунчера.</p>
+          </div>
+        </div>
+        <div class="update-progress" id="update-progress" role="progressbar" aria-labelledby="update-checking-title"></div>
+      </section>
+      <section class="update-panel" id="update-available" aria-labelledby="update-available-title" hidden>
+        <div class="update-heading">
+          <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>
+          </svg>
+          <div>
+            <h1 id="update-available-title">Доступно обновление лаунчера <span id="update-version"></span>!</h1>
+            <p id="update-available-description">Новую версию можно установить сейчас или позже.</p>
+          </div>
+        </div>
+        <footer class="update-actions">
+          <button class="update-button" id="update-later" type="button">Обновить позже</button>
+          <button class="update-button update-button-primary" id="update-install" type="button">Обновить сейчас</button>
+        </footer>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./src/update.ts"></script>
+</body>
+</html>

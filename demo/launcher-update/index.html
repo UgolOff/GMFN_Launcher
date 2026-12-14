@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Обновление GMFN Launcher — макет</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+      color: #eff5fb;
+      --accent: #9bbfe7;
+      --on-accent: #0f172a;
+    }
+    *, *::before { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 20px;
+      background: radial-gradient(ellipse at 50% 15%, #1b2939, #0c1016 72%);
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .update-preview { width: min(100%, 480px); }
+    .update-window {
+      overflow: hidden;
+      border: 1px solid #344459;
+      border-radius: 16px;
+      background: #141d29;
+      box-shadow: 0 24px 70px #050910a6;
+    }
+    .update-titlebar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 11px 18px;
+      border-bottom: 1px solid #344459;
+      background: color-mix(in srgb, var(--accent) 12%, #16202d);
+    }
+    .update-brand { font-weight: 700; }
+    .update-caption { color: #bbc9da; font-size: 12px; }
+    .update-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 24px;
+      min-height: 210px;
+      padding: clamp(16px, 5vw, 26px);
+    }
+    .update-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 14px; }
+    .update-icon {
+      width: 44px;
+      height: 44px;
+      padding: 9px;
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, #243145);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--accent) 14%, #162233);
+      color: var(--highlight, var(--accent));
+    }
+    .update-heading h1 {
+      margin: 0;
+      font-size: clamp(18px, 5vw, 23px);
+      line-height: 1.18;
+      letter-spacing: -.025em;
+      overflow-wrap: anywhere;
+    }
+    .update-heading p { margin: 7px 0 0; color: #bbc9da; }
+    #update-version { color: var(--highlight, var(--accent)); }
+
+    .update-progress {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 23%, #111722);
+    }
+    .update-progress::before {
+      content: '';
+      display: block;
+      width: 33.33%;
+      height: 100%;
+      margin-inline: auto;
+      border-radius: inherit;
+      background: var(--accent);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .update-progress::before { animation: update-progress-sweep 1.5s ease-in-out infinite alternate; }
+    }
+    @keyframes update-progress-sweep {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(100%); }
+    }
+    @media (forced-colors: active) {
+      .update-progress { outline: 1px solid CanvasText; }
+      .update-progress::before { background: Highlight; forced-color-adjust: none; }
+    }
+
+    .update-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .update-button {
+      min-height: 40px;
+      padding: 7px 15px;
+      border: 1px solid #42536a;
+      border-radius: 8px;
+      background: #222e3e;
+      font-weight: 650;
+    }
+    .update-button-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+    .update-button:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+
+    .preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; color: #aab9cb; font-size: 12px; }
+    .preview-controls > span { margin-inline-end: auto; }
+    .preview-controls button { padding: 5px 10px; border: 1px solid #344459; border-radius: 7px; background: #111722; }
+    .preview-controls button[aria-pressed="true"] { background: #223349; color: #eff5fb; }
+    .preview-message { min-height: 1.45em; margin: 6px 0 0; color: #aab9cb; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="update-preview">
+    <section class="update-window" aria-label="Обновление лаунчера">
+      <header class="update-titlebar">
+        <span class="update-brand">GMFN Launcher</span>
+        <span class="update-caption">Обновления</span>
+      </header>
+      <div aria-live="polite">
+        <section class="update-panel" id="update-checking" aria-labelledby="update-checking-title">
+          <div class="update-heading">
+            <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>
+            </svg>
+            <div>
+              <h1 id="update-checking-title">Проверка обновлений…</h1>
+              <p>Ищем новую версию лаунчера.</p>
+            </div>
+          </div>
+          <div class="update-progress" role="progressbar" aria-label="Проверка обновлений"></div>
+        </section>
+        <section class="update-panel" id="update-available" aria-labelledby="update-available-title" hidden>
+          <div class="update-heading">
+            <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>
+            </svg>
+            <div>
+              <h1 id="update-available-title">Доступно обновление лаунчера <span id="update-version">0.1.1</span>!</h1>
+              <p>Новую версию можно установить сейчас или позже.</p>
+            </div>
+          </div>
+          <footer class="update-actions">
+            <button class="update-button" id="update-later" type="button">Позже</button>
+            <button class="update-button update-button-primary" id="update-install" type="button">Обновить</button>
+          </footer>
+        </section>
+      </div>
+    </section>
+    <div class="preview-controls" role="group" aria-label="Состояние макета">
+      <span>Предпросмотр</span>
+      <button type="button" data-preview-state="checking" aria-controls="update-checking" aria-pressed="true">Проверка</button>
+      <button type="button" data-preview-state="available" aria-controls="update-available" aria-pressed="false">Обновление</button>
+    </div>
+    <p class="preview-message" id="preview-message" role="status"></p>
+  </main>
+  <script>
+    const checking = document.querySelector('#update-checking');
+    const available = document.querySelector('#update-available');
+    const controls = document.querySelectorAll('[data-preview-state]');
+    const message = document.querySelector('#preview-message');
+
+    function showState(state) {
+      checking.hidden = state !== 'checking';
+      available.hidden = state !== 'available';
+      for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.previewState === state));
+      message.textContent = '';
+    }
+
+    const autoAdvance = setTimeout(() => showState('available'), 3200);
+    for (const button of controls) {
+      button.addEventListener('click', () => {
+        clearTimeout(autoAdvance);
+        showState(button.dataset.previewState);
+      });
+    }
+    for (const button of available.querySelectorAll('button')) {
+      button.addEventListener('click', () => { message.textContent = `«${button.textContent}» — действие макета.`; });
+    }
+  </script>
+</body>
+</html>

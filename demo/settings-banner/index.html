@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="ru" data-interface-font="Ithaca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тестовая шапка «Настройки» — GMFN Launcher</title>
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url('./assets/InterVariable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: Ithaca;
+      src: url('./assets/Ithaca.ttf') format('truetype');
+      size-adjust: 133%;
+      font-display: swap;
+    }
+
+    :root {
+      color-scheme: dark;
+      --interface-font: Ithaca;
+      --accent: #b8d2f8;
+      --highlight: #c2d8fb;
+      --on-accent: #0c1420;
+      --bg: #0c1016;
+      --launcher-bg: #111722;
+      --panel-bg: #17212f;
+      --divider: #2b394c;
+      --muted: #afbdcc;
+      --text: #eff5fb;
+      font-family: var(--interface-font), Inter, 'Segoe UI', sans-serif;
+      color: var(--text);
+    }
+
+    :root[data-interface-font='Ithaca'] {
+      --interface-letter-spacing: .06rem;
+      letter-spacing: var(--interface-letter-spacing);
+      word-spacing: .11rem;
+      font-synthesis-weight: none;
+    }
+
+    :root[data-interface-font='Inter'] {
+      --interface-letter-spacing: -.035em;
+      letter-spacing: normal;
+      word-spacing: normal;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: clamp(16px, 3vw, 32px);
+      background:
+        radial-gradient(ellipse at 50% 0%, #192639 0%, #0c1016 62%),
+        var(--bg);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    .stage {
+      width: min(100%, 1140px);
+      display: grid;
+      gap: 18px;
+    }
+
+    /* Имитация окна GMFN Launcher, чтобы шапка смотрелась в реальном контексте */
+    .mock-launcher {
+      overflow: hidden;
+      border: 1px solid #30445e80;
+      border-radius: 22px;
+      background: var(--launcher-bg);
+      box-shadow: 0 28px 90px #04070dc4;
+    }
+
+    .mock-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 50px;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--divider);
+      background: linear-gradient(90deg, #1b2a3f, #111824);
+    }
+
+    .mock-brand {
+      font-size: 17px;
+      font-weight: 700;
+      color: #f4f8ff;
+    }
+
+    .mock-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mock-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .mock-tab:hover {
+      background: #ffffff0e;
+      color: #fff;
+    }
+
+    .mock-tab[aria-selected='true'] {
+      border-color: color-mix(in srgb, var(--highlight) 34%, transparent);
+      background: color-mix(in srgb, var(--highlight) 14%, #182638);
+      color: #fff;
+    }
+
+    .mock-screen {
+      padding: clamp(16px, 2.8vw, 28px);
+      display: grid;
+      gap: 18px;
+    }
+
+    /* =====================================================================
+       ТЕСТОВАЯ ШАПКА ВКЛАДКИ «НАСТРОЙКИ»
+       ===================================================================== */
+    .settings-banner {
+      --gear-size: clamp(112px, 18.5vw, 194px);
+      --gear-left: clamp(16px, 3.8vw, 44px);
+      --spot-x: 72%;
+      --spot-y: 26%;
+      --px: 0px;
+      --py: 0px;
+      --banner-glow: color-mix(in srgb, var(--highlight) 26%, #294166);
+      --banner-border: color-mix(in srgb, var(--highlight) 24%, #2d405a);
+
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      min-height: 242px;
+      padding: clamp(22px, 4vw, 40px);
+      padding-inline-start: calc(var(--gear-left) + var(--gear-size) + clamp(24px, 3.6vw, 44px));
+      border: 1px solid var(--banner-border);
+      border-radius: 17px;
+      overflow: hidden;
+      cursor: default;
+      user-select: none;
+      background:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, var(--highlight) 20%, #2a3f62) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, var(--highlight) 12%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #1d3049 0%, #162235 55%, #111a28 100%);
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--highlight) 28%, transparent),
+        inset 0 -18px 40px #0a101966,
+        0 18px 42px -24px #040912;
+      transition: border-color 260ms ease, box-shadow 260ms ease;
+    }
+
+    .settings-banner:hover {
+      border-color: color-mix(in srgb, var(--highlight) 44%, #354c6b);
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--highlight) 44%, transparent),
+        inset 0 -18px 40px #0a101966,
+        0 20px 48px -22px color-mix(in srgb, var(--highlight) 32%, #050a14);
+    }
+
+    .settings-banner:focus-visible {
+      outline: 2px solid var(--highlight);
+      outline-offset: 3px;
+    }
+
+    /* 1. Атмосферная дышащая аура и курсорный прожектор */
+    .banner-aurora {
+      position: absolute;
+      inset: -35%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle 340px at 78% 24%, color-mix(in srgb, var(--highlight) 17%, transparent), transparent 70%),
+        radial-gradient(circle 260px at 18% 58%, color-mix(in srgb, var(--highlight) 14%, transparent), transparent 68%);
+      animation: aurora-drift 11s ease-in-out infinite alternate;
+      will-change: transform, opacity;
+    }
+
+    .banner-spotlight {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        circle 280px at var(--spot-x) var(--spot-y),
+        color-mix(in srgb, var(--highlight) 18%, transparent),
+        transparent 72%
+      );
+      transition: opacity 320ms ease;
+    }
+
+    .settings-banner:hover .banner-spotlight {
+      opacity: 1;
+    }
+
+    /* 2. Периодический мягкий световой блик и верхняя кромка */
+    .banner-sheen {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .banner-sheen::before {
+      content: '';
+      position: absolute;
+      top: -20%;
+      bottom: -20%;
+      left: -35%;
+      width: 26%;
+      background: linear-gradient(
+        105deg,
+        transparent 0%,
+        color-mix(in srgb, var(--highlight) 11%, transparent) 45%,
+        color-mix(in srgb, #fff 14%, transparent) 50%,
+        color-mix(in srgb, var(--highlight) 8%, transparent) 55%,
+        transparent 100%
+      );
+      transform: skewX(-18deg);
+      animation: sheen-sweep 7.5s cubic-bezier(.45, 0, .25, 1) infinite;
+    }
+
+    /* Тонкая бегущая световая искра по верхней кромке */
+    .banner-top-glint {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      z-index: 4;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        transparent 38%,
+        color-mix(in srgb, var(--highlight) 85%, #fff) 50%,
+        transparent 62%,
+        transparent 100%
+      );
+      background-size: 220% 100%;
+      opacity: .7;
+      animation: top-glint 6.4s ease-in-out infinite;
+    }
+
+    /* 3. Механизм шестерёнок */
+    .gear-rig {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Мягкое свечение за главной шестерёнкой */
+    .gear-halo {
+      position: absolute;
+      left: calc(var(--gear-left) + var(--gear-size) * 0.5);
+      top: 50%;
+      width: calc(var(--gear-size) * 1.32);
+      height: calc(var(--gear-size) * 1.32);
+      transform: translate(-50%, -50%) translate3d(calc(var(--px) * 0.4), calc(var(--py) * 0.4), 0);
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--highlight) 26%, transparent) 0%, transparent 66%);
+      filter: blur(8px);
+      animation: halo-breathe 4.6s ease-in-out infinite;
+    }
+
+    /* Импульсное кольцо при входе и клике */
+    .gear-pulse {
+      position: absolute;
+      left: calc(var(--gear-left) + var(--gear-size) * 0.5);
+      top: 50%;
+      width: calc(var(--gear-size) * 0.92);
+      height: calc(var(--gear-size) * 0.92);
+      border-radius: 50%;
+      border: 2px solid color-mix(in srgb, var(--highlight) 70%, #fff);
+      transform: translate(-50%, -50%) scale(.55);
+      opacity: 0;
+    }
+
+    .gear-pulse.is-pulsing {
+      animation: gear-ripple 720ms cubic-bezier(.16, .84, .34, 1) forwards;
+    }
+
+    /* Главная 8-зубчатая шестерня (силуэт как на скриншоте) */
+    .gear-main-wrap {
+      position: absolute;
+      left: var(--gear-left);
+      top: 50%;
+      width: var(--gear-size);
+      height: var(--gear-size);
+      transform: translateY(-50%) translate3d(calc(var(--px) * 0.65), calc(var(--py) * 0.65), 0);
+      will-change: transform;
+    }
+
+    .gear-main-wrap.is-entering {
+      animation: gear-roll-in 760ms cubic-bezier(.22, .94, .34, 1) both;
+    }
+
+    .gear-main {
+      display: block;
+      width: 100%;
+      height: 100%;
+      color: var(--highlight);
+      filter: drop-shadow(0 12px 24px #060d188c);
+      will-change: transform;
+    }
+
+    /* Сцепленная 5-зубчатая шестерёнка: тот же модуль зубца и тот же параллакс, чтобы зубцы всегда точно входили друг в друга */
+    .gear-satellite-wrap {
+      position: absolute;
+      left: calc(var(--gear-left) + var(--gear-size) * 0.8811);
+      top: calc(50% - var(--gear-size) * 0.5246);
+      width: calc(var(--gear-size) * 0.64);
+      height: calc(var(--gear-size) * 0.64);
+      transform: translate(-50%, -50%);
+      opacity: .58;
+    }
+
+    .gear-satellite-wrap.is-entering {
+      animation: gear-pop-in 440ms 640ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+
+    .gear-satellite {
+      display: block;
+      width: 100%;
+      height: 100%;
+      color: color-mix(in srgb, var(--highlight) 85%, #ffffff);
+      will-change: transform;
+    }
+
+    /* 4. Правая композиция: сцепленный фоновый механизм и тонкие орбитальные дуги */
+    .banner-clockwork-right {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 1;
+      width: clamp(220px, 34vw, 390px);
+      pointer-events: none;
+      color: var(--highlight);
+      mask-image: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / .45) 36%, #000 84%);
+      transform: translate3d(calc(var(--px) * -0.65), calc(var(--py) * -0.65), 0);
+      opacity: .85;
+      transition: opacity 300ms ease;
+    }
+
+    .settings-banner:hover .banner-clockwork-right {
+      opacity: 1;
+    }
+
+    .settings-banner.is-entering .banner-clockwork-right {
+      animation: clockwork-right-in 620ms 340ms cubic-bezier(.2, .8, .25, 1) both;
+    }
+
+    .banner-clockwork-right svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .clockwork-gear-lg { opacity: .20; }
+    .clockwork-gear-md { opacity: .16; }
+
+    .clockwork-arc {
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      opacity: .22;
+    }
+
+    .clockwork-arc-outer {
+      opacity: .14;
+      animation: arc-spin 34s linear infinite;
+      transform-origin: 308px 194px;
+    }
+
+    .clockwork-arc-inner {
+      opacity: .24;
+      animation: arc-spin 22s linear infinite reverse;
+      transform-origin: 308px 194px;
+    }
+
+    .clockwork-node {
+      fill: currentColor;
+      opacity: .55;
+      animation: node-pulse 3.6s ease-in-out infinite alternate;
+    }
+
+    /* 5. Пиксельные частицы (отсылка к Minecraft + искры при клике) */
+    .banner-particles {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pixel-mote {
+      position: absolute;
+      bottom: -10px;
+      left: var(--x, 50%);
+      width: var(--size, 4px);
+      height: var(--size, 4px);
+      border-radius: 1px;
+      background: color-mix(in srgb, var(--highlight) 82%, #fff);
+      opacity: 0;
+      box-shadow: 0 0 8px color-mix(in srgb, var(--highlight) 55%, transparent);
+      animation: mote-float var(--dur, 7s) linear var(--delay, 0s) infinite;
+    }
+
+    .spark {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 1px;
+      background: #f5faff;
+      box-shadow: 0 0 10px var(--highlight);
+      pointer-events: none;
+      animation: spark-fly 640ms cubic-bezier(.16, .84, .3, 1) forwards;
+    }
+
+    /* 6. Типографика (точный текст как на image.png) */
+    .banner-copy {
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+      max-width: min(100%, 490px);
+      transform: translate3d(calc(var(--px) * 0.25), calc(var(--py) * 0.25), 0);
+    }
+
+    .banner-title {
+      margin: 0;
+      font-size: clamp(32px, 5.2vw, 56px);
+      font-weight: 780;
+      letter-spacing: var(--interface-letter-spacing, .06rem);
+      line-height: 1.04;
+      color: #f6faff;
+      text-shadow: 0 6px 24px #060d1888;
+      display: inline-flex;
+      flex-wrap: wrap;
+    }
+
+    .banner-title .char {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    .settings-banner.is-entering .banner-title .char {
+      animation: char-rise 440ms calc(260ms + var(--i) * 34ms) cubic-bezier(.18, .92, .32, 1.06) both;
+    }
+
+    .settings-banner:hover .banner-title .char {
+      color: #ffffff;
+      text-shadow: 0 0 20px color-mix(in srgb, var(--highlight) 38%, transparent);
+      transition: text-shadow 260ms ease, color 260ms ease;
+    }
+
+    .banner-description {
+      margin: 10px 0 0;
+      color: #c4d4e7;
+      font-size: clamp(13px, 1.6vw, 17px);
+      line-height: 1.35;
+    }
+
+    .settings-banner.is-entering .banner-description {
+      animation: copy-slide-in 420ms 540ms cubic-bezier(.2, .8, .25, 1) both;
+    }
+
+    /* Варианты пресетов */
+    .settings-banner[data-preset='calm'] .banner-clockwork-right,
+    .settings-banner[data-preset='calm'] .gear-satellite-wrap,
+    .settings-banner[data-preset='calm'] .banner-particles {
+      display: none;
+    }
+
+    .settings-banner[data-preset='energetic'] .banner-clockwork-right {
+      opacity: 1;
+    }
+
+    .settings-banner[data-preset='energetic'] .clockwork-gear-lg { opacity: .23; }
+    .settings-banner[data-preset='energetic'] .clockwork-gear-md { opacity: .18; }
+    .settings-banner[data-preset='energetic'] .clockwork-gear-sm { opacity: .27; }
+
+    .settings-banner[data-preset='energetic'] .gear-satellite-wrap {
+      opacity: .64;
+    }
+
+    /* Ключевые кадры */
+    @keyframes gear-roll-in {
+      0% {
+        left: calc(100% + 24px);
+        opacity: .15;
+        transform: translateY(-50%) scale(.92);
+      }
+      76% {
+        left: calc(var(--gear-left) - 7px);
+        opacity: 1;
+        transform: translateY(-50%) scale(1.02);
+      }
+      100% {
+        left: var(--gear-left);
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+      }
+    }
+
+    @keyframes gear-pop-in {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(.35);
+      }
+      to {
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+
+    @keyframes gear-ripple {
+      0% {
+        opacity: .72;
+        transform: translate(-50%, -50%) scale(.68);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.52);
+      }
+    }
+
+    @keyframes char-rise {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(.92);
+        filter: blur(4px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+        filter: blur(0);
+      }
+    }
+
+    @keyframes copy-slide-in {
+      from {
+        opacity: 0;
+        transform: translate(-14px, 6px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @keyframes clockwork-right-in {
+      from {
+        opacity: 0;
+        transform: translateX(28px);
+      }
+      to {
+        transform: none;
+      }
+    }
+
+    @keyframes arc-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes node-pulse {
+      from { opacity: .28; }
+      to { opacity: .75; }
+    }
+
+    @keyframes aurora-drift {
+      0% { transform: translate(-2%, -2%) scale(1); opacity: .72; }
+      50% { transform: translate(3%, 2%) scale(1.06); opacity: 1; }
+      100% { transform: translate(-1%, 3%) scale(.98); opacity: .82; }
+    }
+
+    @keyframes halo-breathe {
+      0%, 100% { opacity: .68; transform: translate(-50%, -50%) scale(.95); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    }
+
+    @keyframes sheen-sweep {
+      0%, 72% { transform: translateX(0) skewX(-18deg); opacity: 0; }
+      78% { opacity: 1; }
+      94% { opacity: .9; }
+      100% { transform: translateX(620%) skewX(-18deg); opacity: 0; }
+    }
+
+    @keyframes top-glint {
+      0%, 100% { background-position: 120% 0; opacity: .28; }
+      50% { background-position: -20% 0; opacity: .82; }
+    }
+
+    @keyframes mote-float {
+      0% { transform: translate(0, 0) scale(.7); opacity: 0; }
+      16% { opacity: var(--op, .55); }
+      82% { opacity: var(--op, .45); }
+      100% { transform: translate(var(--drift, 18px), -230px) scale(1.1); opacity: 0; }
+    }
+
+    @keyframes spark-fly {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(0, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.2);
+      }
+    }
+
+    /* Уменьшение движения (системное или через тумблер теста) */
+    @media (prefers-reduced-motion: reduce) {
+      .settings-banner *,
+      .settings-banner *::before,
+      .settings-banner *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    html[data-reduced-motion='true'] .settings-banner *,
+    html[data-reduced-motion='true'] .settings-banner *::before,
+    html[data-reduced-motion='true'] .settings-banner *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    /* =====================================================================
+       КОНТРОЛЫ ТЕСТОВОГО СТЕНДА
+       ===================================================================== */
+    .controls-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 20px;
+      padding: 16px 20px;
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      background: var(--panel-bg);
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-inline-end: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border: 1px solid #384a62;
+      border-radius: 9px;
+      background: #1f2d40;
+      color: #eef5ff;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+    }
+
+    .btn:hover {
+      background: #293b54;
+      border-color: color-mix(in srgb, var(--highlight) 55%, #384a62);
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      border-color: color-mix(in srgb, var(--highlight) 70%, transparent);
+      background: var(--highlight);
+      color: var(--on-accent);
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: color-mix(in srgb, var(--highlight) 86%, #fff);
+    }
+
+    .pill-group {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      background: #101824;
+      gap: 2px;
+    }
+
+    .pill {
+      padding: 6px 11px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .pill:hover { color: #fff; }
+    .pill[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--highlight) 20%, #1c2c42);
+      color: #fff;
+    }
+
+    .swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 2px solid transparent;
+      border-radius: 7px;
+      background: var(--swatch);
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+
+    .swatch:hover { transform: scale(1.1); }
+    .swatch[aria-pressed='true'] { border-color: #fff; }
+
+    .color-picker {
+      width: 28px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--divider);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .hint-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 16px;
+      color: var(--muted);
+      font-size: 12px;
+      padding-inline: 4px;
+    }
+
+    /* Заглушка другой вкладки для теста переключения */
+    .other-tab-placeholder {
+      min-height: 242px;
+      display: grid;
+      place-items: center;
+      border: 1px dashed var(--divider);
+      border-radius: 17px;
+      color: var(--muted);
+      text-align: center;
+      padding: 24px;
+    }
+
+    @media (max-width: 820px) {
+      .banner-clockwork-right { width: 200px; opacity: .55; }
+    }
+
+    @media (max-width: 590px) {
+      .settings-banner {
+        --gear-size: 104px;
+        --gear-left: 16px;
+        min-height: 170px;
+        padding: 20px;
+        padding-inline-start: calc(var(--gear-left) + var(--gear-size) + 16px);
+      }
+      .gear-satellite-wrap, .banner-clockwork-right { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <section class="mock-launcher" aria-label="Превью вкладки Настройки">
+      <div class="mock-topbar">
+        <span class="mock-brand">GMFN Launcher</span>
+        <div class="mock-tabs" role="tablist" aria-label="Вкладки лаунчера">
+          <button class="mock-tab" type="button" role="tab" data-tab="play" aria-selected="false">Играть</button>
+          <button class="mock-tab" type="button" role="tab" data-tab="accounts" aria-selected="false">Аккаунт</button>
+          <button class="mock-tab" type="button" role="tab" data-tab="settings" aria-selected="true">Настройки</button>
+        </div>
+      </div>
+
+      <div class="mock-screen">
+        <!-- Сама тестовая шапка вкладки «Настройки» -->
+        <header
+          id="settings-banner"
+          class="settings-banner is-entering"
+          data-preset="clockwork"
+        >
+          <div class="banner-aurora" aria-hidden="true"></div>
+          <div class="banner-spotlight" aria-hidden="true"></div>
+          <div class="banner-particles" id="banner-particles" aria-hidden="true"></div>
+
+          <div class="gear-rig" aria-hidden="true">
+            <div class="gear-halo"></div>
+            <div class="gear-pulse" id="gear-pulse"></div>
+
+            <!-- Главная шестерня (8 зубцов, чистый силуэт как на скриншоте) -->
+            <div class="gear-main-wrap is-entering" id="gear-main-wrap">
+              <svg class="gear-main" id="gear-main" viewBox="0 0 104 104">
+                <path
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  d="M45 5h14l3 12 8 3 11-7 10 10-7 11 3 8 12 3v14l-12 3-3 8 7 11-10 10-11-7-8 3-3 12H45l-3-12-8-3-11 7-10-10 7-11-3-8-12-3V45l12-3 3-8-7-11 10-10 11 7 8-3 3-12Zm7 25a22 22 0 1 0 0 44 22 22 0 0 0 0-44Z"
+                />
+              </svg>
+            </div>
+
+            <!-- Сцепленная 5-зубчатая шестерня (тот же шаг зубца, вращается навстречу 8:5) -->
+            <div class="gear-satellite-wrap is-entering" id="gear-satellite-wrap">
+              <svg class="gear-satellite" id="gear-satellite" viewBox="0 0 66.56 66.56"></svg>
+            </div>
+          </div>
+
+          <div class="banner-copy">
+            <h1 class="banner-title" id="banner-title" aria-label="Настройки">Настройки</h1>
+            <p class="banner-description">Настройте все по вашему вкусу.</p>
+          </div>
+
+          <!-- Правая композиция: пара точно сцепленных фоновых шестерён и тонкие орбитальные дуги -->
+          <div class="banner-clockwork-right" aria-hidden="true">
+            <svg viewBox="0 0 380 242" preserveAspectRatio="xMaxYMid slice">
+              <g class="clockwork-arc-outer">
+                <path class="clockwork-arc" stroke-width="1.2" d="M 188 173 A 122 122 0 0 1 325 73" />
+                <circle class="clockwork-node" cx="188" cy="173" r="2.5" />
+                <circle class="clockwork-node" cx="325" cy="73" r="2.2" />
+              </g>
+              <g class="clockwork-arc-inner">
+                <path class="clockwork-arc" stroke-width="1.3" d="M 209 169 A 102 102 0 0 1 301 92" />
+                <circle class="clockwork-node" cx="209" cy="169" r="2.1" />
+              </g>
+              <g id="right-gear-lg" class="clockwork-gear-lg"></g>
+              <g id="right-gear-md" class="clockwork-gear-md"></g>
+            </svg>
+          </div>
+
+          <div class="banner-sheen" aria-hidden="true"></div>
+          <div class="banner-top-glint" aria-hidden="true"></div>
+        </header>
+
+        <div id="other-tab" class="other-tab-placeholder" hidden>
+          <div>
+            <strong>Другая вкладка</strong>
+            <p>Переключитесь обратно на «Настройки», чтобы проверить анимацию появления шапки.</p>
+          </div>
+        </div>
+
+        <!-- Панель управления тестовым макетом -->
+        <section class="controls-card" aria-label="Управление тестовой шапкой">
+          <div class="control-group">
+            <button class="btn btn-primary" id="replay-btn" type="button">Повторить вход</button>
+            <button class="btn" id="spin-btn" type="button">Раскрутить шестерню</button>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Стиль:</span>
+            <div class="pill-group" role="group" aria-label="Вариант анимации">
+              <button class="pill" type="button" data-preset="clockwork" aria-pressed="true">Механизм</button>
+              <button class="pill" type="button" data-preset="calm" aria-pressed="false">Спокойный</button>
+              <button class="pill" type="button" data-preset="energetic" aria-pressed="false">Живой стенд</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Шрифт:</span>
+            <div class="pill-group" role="group" aria-label="Шрифт интерфейса">
+              <button class="pill" type="button" data-font="Ithaca" aria-pressed="true">Ithaca</button>
+              <button class="pill" type="button" data-font="Inter" aria-pressed="false">Inter</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Акцент:</span>
+            <div class="swatches">
+              <button class="swatch" type="button" data-color="#b8d2f8" style="--swatch: #b8d2f8" aria-label="Ледяной синий" aria-pressed="true"></button>
+              <button class="swatch" type="button" data-color="#9bbfe7" style="--swatch: #9bbfe7" aria-label="Стандартный GMFN" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-color="#7ce3ba" style="--swatch: #7ce3ba" aria-label="Изумрудный" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-color="#c6b1f7" style="--swatch: #c6b1f7" aria-label="Аметистовый" aria-pressed="false"></button>
+              <button class="swatch" type="button" data-color="#f5c07d" style="--swatch: #f5c07d" aria-label="Янтарный" aria-pressed="false"></button>
+              <input class="color-picker" id="custom-accent" type="color" value="#b8d2f8" aria-label="Свой цвет акцента">
+            </div>
+          </div>
+
+          <label class="toggle-label">
+            <input type="checkbox" id="reduce-motion">
+            Уменьшение движения
+          </label>
+        </section>
+
+        <div class="hint-bar">
+          <span>Подсказка: поводите мышью по шапке (параллакс и ускорение) и нажмите на неё для импульса.</span>
+          <span>Текст: «Настройки» · «Настройте все по вашему вкусу.»</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const banner = document.getElementById('settings-banner');
+    const titleEl = document.getElementById('banner-title');
+    const mainWrap = document.getElementById('gear-main-wrap');
+    const satWrap = document.getElementById('gear-satellite-wrap');
+    const mainGear = document.getElementById('gear-main');
+    const satGear = document.getElementById('gear-satellite');
+    const rightGearLg = document.getElementById('right-gear-lg');
+    const rightGearMd = document.getElementById('right-gear-md');
+    const pulseEl = document.getElementById('gear-pulse');
+    const particlesEl = document.getElementById('banner-particles');
+    const reduceCheck = document.getElementById('reduce-motion');
+    const otherTab = document.getElementById('other-tab');
+
+    // Симметричный профиль зубца (~47% зубец / ~53% впадина по делительной окружности)
+    function buildGearPath(cx, cy, teeth, outerR, rootR, holeR) {
+      const step = (Math.PI * 2) / teeth;
+      const pts = [];
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.155;
+        const a2 = a0 + step * 0.245;
+        const a3 = a0 + step * 0.615;
+        const a4 = a0 + step * 0.705;
+        pts.push([cx + Math.cos(a0) * rootR, cy + Math.sin(a0) * rootR]);
+        pts.push([cx + Math.cos(a1) * rootR, cy + Math.sin(a1) * rootR]);
+        pts.push([cx + Math.cos(a2) * outerR, cy + Math.sin(a2) * outerR]);
+        pts.push([cx + Math.cos(a3) * outerR, cy + Math.sin(a3) * outerR]);
+        pts.push([cx + Math.cos(a4) * rootR, cy + Math.sin(a4) * rootR]);
+      }
+      const outer = pts
+        .map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
+        .join(' ') + ' Z';
+      const inner = `M${(cx + holeR).toFixed(2)} ${cy.toFixed(2)} ` +
+        `A${holeR} ${holeR} 0 1 0 ${(cx - holeR).toFixed(2)} ${cy.toFixed(2)} ` +
+        `A${holeR} ${holeR} 0 1 0 ${(cx + holeR).toFixed(2)} ${cy.toFixed(2)} Z`;
+      return `${outer} ${inner}`;
+    }
+
+    const leftRig = {
+      main: { cx: 52, cy: 52, teeth: 8, outer: 47.5, root: 34.7, hole: 22 },
+      sat:  { cx: 33.28, cy: 33.28, teeth: 5, outer: 31.9, root: 19.1, hole: 10.8 },
+      theta: -54,
+    };
+
+    const rightRig = {
+      lg: { cx: 308, cy: 194, teeth: 14, pitch: 86.8, outer: 94.0, root: 78.6, hole: 39 },
+      md: { cx: 0,   cy: 0,   teeth: 9,  pitch: 55.8, outer: 63.0, root: 47.6, hole: 24 },
+      thetaLgMd: -142,
+    };
+    {
+      const rad = (rightRig.thetaLgMd * Math.PI) / 180;
+      const d = rightRig.lg.pitch + rightRig.md.pitch;
+      rightRig.md.cx = rightRig.lg.cx + Math.cos(rad) * d;
+      rightRig.md.cy = rightRig.lg.cy + Math.sin(rad) * d;
+    }
+
+    function meshedAngle(angleA, teethA, teethB, thetaDeg) {
+      const stepA = 360 / teethA;
+      const stepB = 360 / teethB;
+      const refA = thetaDeg - 0.43 * stepA;
+      const refB = thetaDeg + 180 - 0.93 * stepB;
+      return refB - (angleA - refA) * (teethA / teethB);
+    }
+
+    function appendGearPath(container, cfg) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('fill', 'currentColor');
+      path.setAttribute('fill-rule', 'evenodd');
+      path.setAttribute('d', buildGearPath(cfg.cx, cfg.cy, cfg.teeth, cfg.outer, cfg.root, cfg.hole));
+      container.append(path);
+    }
+
+    function mountGeneratedGears() {
+      mainGear.replaceChildren();
+      appendGearPath(mainGear, leftRig.main);
+      appendGearPath(satGear, leftRig.sat);
+      appendGearPath(rightGearLg, rightRig.lg);
+      appendGearPath(rightGearMd, rightRig.md);
+    }
+
+    // Разбивка заголовка «Настройки» на буквы для плавного каскадного появления
+    function splitTitleChars() {
+      const text = titleEl.textContent || '';
+      titleEl.textContent = '';
+      [...text].forEach((ch, idx) => {
+        const span = document.createElement('span');
+        span.className = 'char';
+        span.style.setProperty('--i', String(idx));
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        titleEl.append(span);
+      });
+    }
+
+    // Фоновые плавающие пиксельные частицы
+    function populateMotes() {
+      const motes = [
+        { x: '16%', size: '4px', dur: '7.4s', delay: '-1.2s', drift: '14px', op: '.46' },
+        { x: '29%', size: '3px', dur: '8.6s', delay: '-4.1s', drift: '-12px', op: '.35' },
+        { x: '44%', size: '5px', dur: '6.8s', delay: '-2.6s', drift: '20px', op: '.42' },
+        { x: '58%', size: '3px', dur: '9.2s', delay: '-5.8s', drift: '-16px', op: '.38' },
+        { x: '68%', size: '4px', dur: '7.1s', delay: '-0.8s', drift: '16px', op: '.52' },
+        { x: '79%', size: '5px', dur: '6.3s', delay: '-3.4s', drift: '-10px', op: '.48' },
+        { x: '89%', size: '3px', dur: '8.0s', delay: '-6.2s', drift: '12px', op: '.40' },
+        { x: '37%', size: '4px', dur: '7.9s', delay: '-5.0s', drift: '8px', op: '.32' },
+      ];
+      for (const m of motes) {
+        const el = document.createElement('span');
+        el.className = 'pixel-mote';
+        el.style.setProperty('--x', m.x);
+        el.style.setProperty('--size', m.size);
+        el.style.setProperty('--dur', m.dur);
+        el.style.setProperty('--delay', m.delay);
+        el.style.setProperty('--drift', m.drift);
+        el.style.setProperty('--op', m.op);
+        particlesEl.append(el);
+      }
+    }
+
+    // Физика вращения механизма и мягкого параллакса
+    const mediaReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = mediaReduce.matches;
+    reduceCheck.checked = reducedMotion;
+
+    const presets = {
+      clockwork: { baseSpeed: 12, ghostSpeed: -5.5 },
+      calm:      { baseSpeed: 6,  ghostSpeed: -2.4 },
+      energetic: { baseSpeed: 20, ghostSpeed: -9.0 },
+    };
+
+    let currentPreset = 'clockwork';
+    let mainAngle = -28;
+    let ghostAngle = 14;
+    let boostVelocity = 420; // стартовая инерция качения шестерни при входе
+    let lastTime = performance.now();
+
+    function triggerPulse() {
+      if (reducedMotion) return;
+      pulseEl.classList.remove('is-pulsing');
+      void pulseEl.offsetWidth;
+      pulseEl.classList.add('is-pulsing');
+    }
+
+    function replayEntrance() {
+      banner.classList.remove('is-entering');
+      mainWrap.classList.remove('is-entering');
+      satWrap.classList.remove('is-entering');
+      void banner.offsetWidth;
+      banner.classList.add('is-entering');
+      mainWrap.classList.add('is-entering');
+      satWrap.classList.add('is-entering');
+      boostVelocity = reducedMotion ? 0 : 420;
+      if (!reducedMotion) {
+        window.setTimeout(triggerPulse, 560);
+      }
+    }
+
+    function tick(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (reducedMotion) {
+        const staticMain = -28;
+        const staticSat = meshedAngle(staticMain, leftRig.main.teeth, leftRig.sat.teeth, leftRig.theta);
+        mainGear.style.transform = `rotate(${staticMain}deg)`;
+        satGear.style.transform = `rotate(${staticSat.toFixed(2)}deg)`;
+        const lgA = 12;
+        const mdA = meshedAngle(lgA, rightRig.lg.teeth, rightRig.md.teeth, rightRig.thetaLgMd);
+        rightGearLg.setAttribute('transform', `rotate(${lgA} ${rightRig.lg.cx} ${rightRig.lg.cy})`);
+        rightGearMd.setAttribute('transform', `rotate(${mdA.toFixed(2)} ${rightRig.md.cx.toFixed(2)} ${rightRig.md.cy.toFixed(2)})`);
+      } else {
+        const cfg = presets[currentPreset];
+        boostVelocity *= Math.pow(0.05, dt);
+        if (Math.abs(boostVelocity) < 0.15) boostVelocity = 0;
+
+        mainAngle = (mainAngle + (cfg.baseSpeed + boostVelocity) * dt) % 36000;
+        const satAngle = meshedAngle(mainAngle, leftRig.main.teeth, leftRig.sat.teeth, leftRig.theta);
+        ghostAngle = (ghostAngle + cfg.ghostSpeed * dt) % 36000;
+        const mdAngle = meshedAngle(ghostAngle, rightRig.lg.teeth, rightRig.md.teeth, rightRig.thetaLgMd);
+
+        mainGear.style.transform = `rotate(${mainAngle.toFixed(2)}deg)`;
+        satGear.style.transform = `rotate(${satAngle.toFixed(2)}deg)`;
+        rightGearLg.setAttribute('transform', `rotate(${ghostAngle.toFixed(2)} ${rightRig.lg.cx} ${rightRig.lg.cy})`);
+        rightGearMd.setAttribute('transform', `rotate(${mdAngle.toFixed(2)} ${rightRig.md.cx.toFixed(2)} ${rightRig.md.cy.toFixed(2)})`);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // Контролы тестового стенда
+    document.getElementById('replay-btn').addEventListener('click', replayEntrance);
+    document.getElementById('spin-btn')?.remove();
+
+    for (const btn of document.querySelectorAll('[data-preset]')) {
+      btn.addEventListener('click', () => {
+        currentPreset = btn.dataset.preset;
+        banner.dataset.preset = currentPreset;
+        for (const other of document.querySelectorAll('[data-preset]')) {
+          other.setAttribute('aria-pressed', String(other === btn));
+        }
+      });
+    }
+
+    for (const btn of document.querySelectorAll('[data-font]')) {
+      btn.addEventListener('click', () => {
+        const font = btn.dataset.font;
+        document.documentElement.dataset.interfaceFont = font;
+        document.documentElement.style.setProperty('--interface-font', font);
+        for (const other of document.querySelectorAll('[data-font]')) {
+          other.setAttribute('aria-pressed', String(other === btn));
+        }
+      });
+    }
+
+    function luminance(hex) {
+      const [r, g, b] = hex.slice(1).match(/../g).map((pair) => {
+        const c = parseInt(pair, 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    }
+
+    function setAccent(hex) {
+      const l = luminance(hex);
+      const root = document.documentElement.style;
+      root.setProperty('--accent', hex);
+      root.setProperty('--on-accent', l > 0.179 ? '#0c1420' : '#ffffff');
+      root.setProperty('--highlight', l >= 0.42 ? hex : `color-mix(in srgb, ${hex}, white 62%)`);
+    }
+
+    const customAccent = document.getElementById('custom-accent');
+    for (const sw of document.querySelectorAll('.swatch')) {
+      sw.addEventListener('click', () => {
+        const hex = sw.dataset.color;
+        setAccent(hex);
+        customAccent.value = hex;
+        for (const other of document.querySelectorAll('.swatch')) {
+          other.setAttribute('aria-pressed', String(other === sw));
+        }
+      });
+    }
+
+    customAccent.addEventListener('input', () => {
+      setAccent(customAccent.value);
+      for (const other of document.querySelectorAll('.swatch')) {
+        other.setAttribute('aria-pressed', 'false');
+      }
+    });
+
+    reduceCheck.addEventListener('change', () => {
+      reducedMotion = reduceCheck.checked;
+      document.documentElement.dataset.reducedMotion = String(reducedMotion);
+    });
+
+    // Имитация переключения вкладок лаунчера
+    for (const tab of document.querySelectorAll('.mock-tab')) {
+      tab.addEventListener('click', () => {
+        const isSettings = tab.dataset.tab === 'settings';
+        for (const t of document.querySelectorAll('.mock-tab')) {
+          t.setAttribute('aria-selected', String(t === tab));
+        }
+        banner.hidden = !isSettings;
+        otherTab.hidden = isSettings;
+        if (isSettings) replayEntrance();
+      });
+    }
+
+    mountGeneratedGears();
+    splitTitleChars();
+    populateMotes();
+    window.setTimeout(triggerPulse, 560);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

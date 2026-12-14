@@ -1,0 +1,5 @@
+{
+  "identifier": "update",
+  "windows": ["update"],
+  "permissions": ["core:window:allow-start-dragging"]
+}

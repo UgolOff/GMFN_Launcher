@@ -1,0 +1,2225 @@
+<!doctype html>
+<html lang="ru" data-interface-font="Ithaca" data-theme-mode="seasonal" data-season="winter">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Сезонное оформление 0.1.4.1 — Показочный интерфейс GMFN Launcher</title>
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url('./assets/InterVariable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Blocky;
+      src: url('./assets/Blocky-Regular.ttf') format('truetype');
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Ithaca;
+      src: url('./assets/Ithaca.ttf') format('truetype');
+      size-adjust: 133%;
+      font-display: swap;
+    }
+
+    /* =====================================================================
+       BASE TOKENS — Стандартный вид (1-в-1 как в GMFN Launcher 0.1.4)
+       ===================================================================== */
+    :root {
+      font-family: Ithaca, Inter, 'Segoe UI', sans-serif;
+      --interface-letter-spacing: .06rem;
+      letter-spacing: var(--interface-letter-spacing);
+      word-spacing: .11rem;
+      font-synthesis-weight: none;
+      color: #eff5fb;
+
+      --page-bg: #0b0f15;
+      --launcher-bg: #111722;
+      --bar: #131b28;
+      --surface: #17212f;
+      --card-bg: #181f29;
+      --divider: #2b394c;
+      --border: #313e4d;
+      --muted: #afbdcc;
+      --titlebar: #34516e;
+      --titlebar-mix: #101724;
+      --on-titlebar: #ffffff;
+      --window-outline: #edf3fa;
+      --accent: #9bbfe7;
+      --on-accent: #0c1420;
+      --highlight: #badcff;
+      --accent-surface: color-mix(in srgb, var(--accent) 17%, #182635);
+      --hero-bg: radial-gradient(ellipse at right, #2c465f 0%, #1a2a3c 50%, #131d29 100%);
+      --hero-overlay: linear-gradient(90deg, #0b121cfa 0%, #0b121ce8 28%, #0b121c70 59%, #0b121c1a 100%);
+      --settings-banner-bg:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, var(--highlight) 20%, #2a3f62) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, var(--highlight) 12%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #1d3049 0%, #162235 55%, #111a28 100%);
+      --season-glow: transparent;
+      --window-radius: 22px;
+      --side-padding: 28px;
+    }
+
+    /* =====================================================================
+       SEASONAL PALETTES (активны только при data-theme-mode="seasonal")
+       ===================================================================== */
+    :root[data-theme-mode="seasonal"][data-season="winter"] {
+      --page-bg: #080e18;
+      --launcher-bg: #0e1624;
+      --bar: #101a2a;
+      --surface: #152235;
+      --card-bg: #142031;
+      --divider: #29415e;
+      --border: #345275;
+      --muted: #b3c9e0;
+      --titlebar: #284b73;
+      --titlebar-mix: #0d1828;
+      --window-outline: #cfe9ff;
+      --accent: #9be2ff;
+      --on-accent: #091726;
+      --highlight: #c8f0ff;
+      --accent-surface: color-mix(in srgb, #9be2ff 18%, #13253a);
+      --hero-bg: radial-gradient(ellipse at 85% 20%, #2f5e88 0%, #16304c 48%, #0e1c2e 100%);
+      --hero-overlay: linear-gradient(90deg, #091320f8 0%, #0b1726e4 30%, #0d1a2c6b 62%, #0e1c2e1c 100%);
+      --settings-banner-bg:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, #9be2ff 24%, #254e77) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, #e0f6ff 14%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #183454 0%, #13253c 55%, #0d192a 100%);
+      --season-glow: rgba(162, 224, 255, .14);
+    }
+
+    :root[data-theme-mode="seasonal"][data-season="spring"] {
+      --page-bg: #0e0e14;
+      --launcher-bg: #151721;
+      --bar: #181a26;
+      --surface: #1f2231;
+      --card-bg: #1d202e;
+      --divider: #3a384e;
+      --border: #48425e;
+      --muted: #c9bed4;
+      --titlebar: #4f3a5b;
+      --titlebar-mix: #181624;
+      --window-outline: #f8d4e3;
+      --accent: #f4a8c4;
+      --on-accent: #22101a;
+      --highlight: #ffd0e2;
+      --accent-surface: color-mix(in srgb, #f4a8c4 17%, #231e30);
+      --hero-bg: radial-gradient(ellipse at 85% 25%, #5c3c5a 0%, #2b293f 48%, #161823 100%);
+      --hero-overlay: linear-gradient(90deg, #13131ef8 0%, #161623e6 30%, #19182670 60%, #1618231c 100%);
+      --settings-banner-bg:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, #f4a8c4 24%, #523654) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, #95e6bc 14%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #32243b 0%, #201e30 55%, #161824 100%);
+      --season-glow: rgba(244, 168, 196, .13);
+    }
+
+    :root[data-theme-mode="seasonal"][data-season="summer"] {
+      --page-bg: #091216;
+      --launcher-bg: #0f1b20;
+      --bar: #112026;
+      --surface: #162930;
+      --card-bg: #14252c;
+      --divider: #264952;
+      --border: #2f5b65;
+      --muted: #b2cfd3;
+      --titlebar: #1f5a67;
+      --titlebar-mix: #0e2026;
+      --window-outline: #ffe7a8;
+      --accent: #ffd166;
+      --on-accent: #221704;
+      --highlight: #ffe599;
+      --accent-surface: color-mix(in srgb, #ffd166 16%, #142d33);
+      --hero-bg: radial-gradient(ellipse at 84% 18%, #2a7073 0%, #163d46 48%, #0e2026 100%);
+      --hero-overlay: linear-gradient(90deg, #0b181df8 0%, #0d1d22e4 30%, #0f21276c 62%, #0e20261a 100%);
+      --settings-banner-bg:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, #ffd166 25%, #245c63) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, #6be3d8 15%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #1b444d 0%, #132e35 55%, #0d1e24 100%);
+      --season-glow: rgba(255, 209, 102, .13);
+    }
+
+    :root[data-theme-mode="seasonal"][data-season="autumn"] {
+      --page-bg: #110d0b;
+      --launcher-bg: #181311;
+      --bar: #1d1714;
+      --surface: #251d19;
+      --card-bg: #221a17;
+      --divider: #47332a;
+      --border: #593e32;
+      --muted: #d1bdb1;
+      --titlebar: #5c3224;
+      --titlebar-mix: #1d1411;
+      --window-outline: #ffcca8;
+      --accent: #f4a261;
+      --on-accent: #241105;
+      --highlight: #ffc38b;
+      --accent-surface: color-mix(in srgb, #f4a261 18%, #2b1d17);
+      --hero-bg: radial-gradient(ellipse at 84% 24%, #7a3e25 0%, #3a2219 48%, #1a1310 100%);
+      --hero-overlay: linear-gradient(90deg, #16100ef8 0%, #1a1310e6 30%, #2016126c 62%, #1a13101a 100%);
+      --settings-banner-bg:
+        radial-gradient(ellipse 64% 110% at 88% 0%, color-mix(in srgb, #f4a261 24%, #69331e) 0%, transparent 66%),
+        radial-gradient(ellipse 46% 95% at 14% 55%, color-mix(in srgb, #e76f51 16%, transparent) 0%, transparent 72%),
+        linear-gradient(115deg, #3c2218 0%, #271a15 55%, #1a1310 100%);
+      --season-glow: rgba(244, 162, 97, .14);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 16px clamp(12px, 2.5vw, 24px) 24px;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% 0%, var(--season-glow), transparent 70%),
+        var(--page-bg);
+      font-size: 14px;
+      line-height: 1.4;
+      transition: background 320ms ease;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+      letter-spacing: inherit;
+      word-spacing: inherit;
+    }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--highlight);
+      outline-offset: 2px;
+    }
+
+    /* =====================================================================
+       SHOWCASE TOOLBAR (вне окна лаунчера — для быстрой проверки макета)
+       ===================================================================== */
+    .showcase-bar {
+      width: min(100%, 1100px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding: 10px 14px;
+      border: 1px solid color-mix(in srgb, var(--highlight) 22%, #2b394c);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--surface) 88%, #0a0e14);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+    }
+
+    .showcase-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .showcase-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--accent-surface);
+      border: 1px solid color-mix(in srgb, var(--highlight) 35%, transparent);
+      color: var(--highlight);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .showcase-title strong {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .showcase-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 4px 11px;
+      border: 1px solid var(--divider);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--launcher-bg) 70%, transparent);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 160ms, border-color 160ms, color 160ms, transform 120ms;
+    }
+
+    .pill-btn:hover {
+      border-color: color-mix(in srgb, var(--highlight) 55%, transparent);
+      color: #fff;
+    }
+
+    .pill-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+
+    .pill-sep {
+      width: 1px;
+      height: 20px;
+      margin-inline: 2px;
+      background: var(--divider);
+    }
+
+    /* =====================================================================
+       LAUNCHER WINDOW SHELL
+       ===================================================================== */
+    .launcher {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: min(100%, 1100px);
+      height: min(calc(100dvh - 104px), 760px);
+      min-height: 600px;
+      border: 1px solid color-mix(in srgb, var(--window-outline) 36%, transparent);
+      border-radius: var(--window-radius);
+      background: var(--launcher-bg);
+      overflow: hidden;
+      box-shadow:
+        0 28px 80px rgb(0 0 0 / .58),
+        0 0 0 1px color-mix(in srgb, var(--highlight) 8%, transparent);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+
+    /* Particle Canvas Layer inside launcher */
+    .season-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 320ms ease;
+    }
+    :root[data-theme-mode="standard"] .season-canvas,
+    :root[data-particles="off"] .season-canvas {
+      opacity: 0;
+    }
+
+    /* =====================================================================
+       TOP BAR + SEASONAL DECORATIONS
+       ===================================================================== */
+    .top-bar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: none;
+      gap: 10px;
+      min-height: 56px;
+      padding-inline: var(--side-padding) 0;
+      border-bottom: 1px solid var(--divider);
+      background: color-mix(in srgb, var(--titlebar) 46%, var(--titlebar-mix));
+      color: var(--on-titlebar);
+      user-select: none;
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+
+    /* Winter fairy lights string tucked under titlebar */
+    .winter-garland {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -9px;
+      height: 14px;
+      z-index: 25;
+      pointer-events: none;
+      display: none;
+      overflow: hidden;
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .winter-garland {
+      display: block;
+    }
+    .winter-garland svg {
+      width: 100%;
+      height: 14px;
+      display: block;
+    }
+    .garland-bulb {
+      animation: garland-twinkle 3.4s ease-in-out infinite alternate;
+    }
+    .garland-bulb:nth-child(odd) { animation-delay: -1.6s; }
+    .garland-bulb:nth-child(3n) { animation-delay: -0.7s; }
+    @keyframes garland-twinkle {
+      0% { opacity: .45; filter: drop-shadow(0 0 2px currentColor); }
+      100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+    }
+
+    /* Spring top bar blossom corner */
+    .spring-top-branch {
+      position: absolute;
+      right: 175px;
+      top: 0;
+      height: 56px;
+      pointer-events: none;
+      display: none;
+      opacity: .9;
+    }
+    :root[data-theme-mode="seasonal"][data-season="spring"] .spring-top-branch {
+      display: block;
+    }
+
+    /* Summer subtle sun shimmer on top bar */
+    .summer-top-rays {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      background:
+        radial-gradient(circle 160px at 78% -20%, rgba(255, 224, 128, .28), transparent 72%),
+        radial-gradient(circle 100px at 14% 0%, rgba(107, 227, 216, .14), transparent 70%);
+    }
+    :root[data-theme-mode="seasonal"][data-season="summer"] .summer-top-rays {
+      display: block;
+    }
+
+    /* Autumn subtle warm ember shimmer on top bar */
+    .autumn-top-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      background:
+        radial-gradient(circle 180px at 80% 0%, rgba(244, 162, 97, .22), transparent 74%),
+        radial-gradient(circle 120px at 18% 100%, rgba(231, 111, 81, .14), transparent 70%);
+    }
+    :root[data-theme-mode="seasonal"][data-season="autumn"] .autumn-top-glow {
+      display: block;
+    }
+
+    .brand-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand {
+      position: relative;
+      display: inline-block;
+      color: #fff;
+      font: 400 clamp(18px, 2.6vw, 24px) / 1 Blocky, Inter, sans-serif;
+      letter-spacing: normal;
+      word-spacing: normal;
+      white-space: nowrap;
+    }
+
+    /* Seasonal ornaments attached right onto the GMFN logo */
+    .brand-ornament {
+      position: absolute;
+      pointer-events: none;
+      display: none;
+      transform-origin: center;
+    }
+
+    /* Winter Santa Hat perched on the "G" */
+    .brand-ornament.orn-winter {
+      top: -13px;
+      left: -11px;
+      width: 28px;
+      height: 24px;
+      transform: rotate(-18deg);
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55));
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .brand-ornament.orn-winter {
+      display: block;
+    }
+
+    /* Spring Sakura flower on the "G" */
+    .brand-ornament.orn-spring {
+      top: -9px;
+      left: -10px;
+      width: 21px;
+      height: 21px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .45));
+    }
+    :root[data-theme-mode="seasonal"][data-season="spring"] .brand-ornament.orn-spring {
+      display: block;
+    }
+
+    /* Summer Mini Sun next to brand */
+    .brand-ornament.orn-summer {
+      top: -9px;
+      left: -11px;
+      width: 22px;
+      height: 22px;
+      filter: drop-shadow(0 0 6px rgba(255, 209, 102, .65));
+      animation: spin-slow 18s linear infinite;
+    }
+    :root[data-theme-mode="seasonal"][data-season="summer"] .brand-ornament.orn-summer {
+      display: block;
+    }
+
+    /* Autumn Maple Leaf on the "G" */
+    .brand-ornament.orn-autumn {
+      top: -10px;
+      left: -11px;
+      width: 23px;
+      height: 23px;
+      transform: rotate(-20deg);
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5));
+    }
+    :root[data-theme-mode="seasonal"][data-season="autumn"] .brand-ornament.orn-autumn {
+      display: block;
+    }
+
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .season-chip-top {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--highlight) 32%, transparent);
+      background: color-mix(in srgb, var(--accent) 14%, rgba(0, 0, 0, .25));
+      color: var(--highlight);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    :root[data-theme-mode="seasonal"] .season-chip-top {
+      display: inline-flex;
+    }
+
+    .window-controls {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 4px;
+      margin-inline-start: auto;
+      padding-inline: 7px 17px;
+      color: #fff;
+    }
+    .window-controls button {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+      border-radius: 4px;
+      background: color-mix(in srgb, currentColor 9%, transparent);
+      transform: skewX(-16deg);
+      cursor: default;
+    }
+    .window-controls .close-window {
+      border-color: #ef7a85;
+      background: #e14b57;
+    }
+    .window-controls svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transform: skewX(16deg);
+    }
+
+    /* =====================================================================
+       NAVIGATION BAR
+       ===================================================================== */
+    .bottom-nav {
+      position: relative;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 58px;
+      padding: 0 var(--side-padding);
+      border-bottom: 1px solid var(--divider);
+      background: var(--bar);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 6px 16px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      transition: background-color 160ms, color 160ms, border-color 160ms;
+    }
+    .nav-item svg { width: 18px; height: 18px; flex: none; }
+    .nav-item:hover { color: #fff; background: rgb(255 255 255 / .05); }
+    .nav-item[aria-selected="true"] {
+      background: var(--accent-surface);
+      border-color: color-mix(in srgb, var(--highlight) 35%, transparent);
+      color: var(--highlight);
+    }
+
+    /* =====================================================================
+       WORKSPACE & SCREENS
+       ===================================================================== */
+    .workspace {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+
+    .screen {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      padding: 24px var(--side-padding) 28px;
+      overflow-y: auto;
+      scrollbar-color: var(--divider) transparent;
+    }
+
+    /* =====================================================================
+       HERO BANNER (PLAY SCREEN) + SEASONAL EFFECTS
+       ===================================================================== */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex: none;
+      align-items: center;
+      min-height: 248px;
+      padding: 28px;
+      border-radius: 20px;
+      border: 1px solid color-mix(in srgb, var(--highlight) 18%, var(--divider));
+      overflow: hidden;
+      background: var(--hero-bg);
+      transition: background 320ms ease, border-color 280ms ease;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: var(--hero-overlay);
+    }
+
+    /* Procedural biome backdrop SVG inside hero */
+    .hero-biome-art {
+      position: absolute;
+      z-index: -2;
+      inset: 0 0 0 auto;
+      width: 72%;
+      height: 100%;
+      object-fit: cover;
+      opacity: .92;
+      mask-image: linear-gradient(to right, transparent, #000 34%);
+    }
+
+    /* Seasonal hero decorative overlay layer */
+    .hero-season-decor {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: none;
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .hero-season-decor.decor-winter,
+    :root[data-theme-mode="seasonal"][data-season="spring"] .hero-season-decor.decor-spring,
+    :root[data-theme-mode="seasonal"][data-season="summer"] .hero-season-decor.decor-summer,
+    :root[data-theme-mode="seasonal"][data-season="autumn"] .hero-season-decor.decor-autumn {
+      display: block;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 3;
+      width: min(100%, 540px);
+    }
+
+    .selection-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--accent-surface);
+      color: var(--highlight);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .selection-badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--highlight);
+    }
+
+    .hero h1 {
+      margin: 10px 0 0;
+      font-size: clamp(28px, 4.4vw, 40px);
+      font-weight: 750;
+      line-height: 1.08;
+    }
+
+    .hero p {
+      margin: 8px 0 18px;
+      color: #d4dfec;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .launch-button {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 20px;
+      box-shadow: inset 0 -3px 0 rgb(15 23 42 / .32);
+      transition: background-color 140ms, transform 100ms, box-shadow 140ms;
+    }
+    .launch-button:hover {
+      background: color-mix(in srgb, var(--accent), #fff 20%);
+    }
+    .launch-button:active {
+      box-shadow: none;
+      transform: translateY(2px);
+    }
+    .launch-button svg { width: 16px; height: 16px; }
+
+    /* Snow cap on Launch button in Winter! */
+    .launch-snow-cap {
+      position: absolute;
+      top: -5px;
+      left: 6px;
+      right: 6px;
+      height: 9px;
+      pointer-events: none;
+      display: none;
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .launch-snow-cap {
+      display: block;
+    }
+
+    .secondary-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--surface) 75%, #415168);
+      color: #dbe5f3;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 20px;
+      box-shadow: inset 0 -3px 0 rgb(15 23 42 / .32);
+      transition: background-color 140ms, transform 100ms;
+    }
+    .secondary-button:hover { background: color-mix(in srgb, var(--surface) 58%, #526785); }
+    .secondary-button svg { width: 16px; height: 16px; }
+
+    .add-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 8px 16px;
+      border: 1px solid rgb(255 255 255 / .14);
+      border-radius: 10px;
+      background: rgb(255 255 255 / .07);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 550;
+      transition: background-color 180ms, border-color 180ms, color 180ms;
+    }
+    .add-button:hover {
+      background: rgb(255 255 255 / .14);
+      border-color: color-mix(in srgb, var(--highlight) 50%, transparent);
+      color: #fff;
+    }
+    .add-button svg { width: 15px; height: 15px; }
+
+    .launch-status-msg {
+      margin: 10px 0 0;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--highlight);
+    }
+
+    /* =====================================================================
+       INSTANCE LIBRARY CARDS
+       ===================================================================== */
+    .library-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .library-label { display: flex; align-items: center; gap: 10px; }
+    .library-heading h2 { margin: 0; font-size: 21px; font-weight: 720; }
+    .library-count {
+      min-width: 22px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--surface) 80%, #fff 8%);
+      color: var(--highlight);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .card-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+    }
+
+    .instance-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      padding: 0;
+      border: 1px solid rgb(255 255 255 / .10);
+      border-radius: 10px;
+      background: var(--card-bg);
+      overflow: hidden;
+      text-align: left;
+      transition: opacity 200ms, border-color 200ms, transform 200ms, box-shadow 200ms, background-color 280ms;
+    }
+
+    .instance-card[aria-pressed="false"] { opacity: .82; }
+    .instance-card[aria-pressed="false"]:hover {
+      opacity: 1;
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--highlight) 42%, transparent);
+    }
+    .instance-card[aria-pressed="true"] {
+      border-color: var(--highlight);
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--highlight) 35%, transparent),
+        0 12px 28px -10px color-mix(in srgb, var(--accent) 26%, transparent);
+    }
+
+    .card-thumbnail {
+      position: relative;
+      height: 112px;
+      overflow: hidden;
+      background: #11161d;
+    }
+    .card-thumbnail svg.thumb-art {
+      display: block;
+      width: 100%;
+      height: 100%;
+      transition: transform 280ms ease;
+    }
+    .instance-card:hover .card-thumbnail svg.thumb-art { transform: scale(1.04); }
+
+    /* Frosty snow rim on cards in Winter */
+    .card-winter-frost {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 14px;
+      pointer-events: none;
+      display: none;
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .card-winter-frost {
+      display: block;
+    }
+
+    .demo-card-loader {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 3px 9px;
+      border: 1px solid rgb(255 255 255 / .12);
+      border-radius: 7px;
+      background: rgb(0 0 0 / .62);
+      backdrop-filter: blur(8px);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .card-selection {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: none;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--highlight);
+      color: var(--on-accent);
+    }
+    .instance-card[aria-pressed="true"] .card-selection { display: grid; }
+    .card-selection svg { width: 15px; height: 15px; }
+
+    /* Mini Santa hat on selected card badge in Winter! */
+    .card-santa-hat {
+      position: absolute;
+      top: -11px;
+      right: -6px;
+      width: 22px;
+      height: 18px;
+      transform: rotate(14deg);
+      pointer-events: none;
+      display: none;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,.5));
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .instance-card[aria-pressed="true"] .card-santa-hat {
+      display: block;
+    }
+
+    .card-caption {
+      display: grid;
+      gap: 3px;
+      padding: 11px 14px 13px;
+    }
+    .card-title { color: #fff; font-size: 16px; font-weight: 700; }
+    .card-detail { color: var(--muted); font-size: 12px; }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgb(255 255 255 / .06);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .card-chip {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgb(255 255 255 / .06);
+      font-weight: 500;
+    }
+    .card-chip[data-modded] {
+      background: color-mix(in srgb, var(--highlight) 14%, transparent);
+      color: var(--highlight);
+    }
+
+    /* =====================================================================
+       SETTINGS SCREEN — ОФОРМЛЕНИЕ (с новым выбором Стандартный / Сезонный)
+       ===================================================================== */
+    .settings-banner {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      min-height: 166px;
+      padding: 26px 32px;
+      border-radius: 17px;
+      border: 1px solid color-mix(in srgb, var(--highlight) 24%, var(--divider));
+      background: var(--settings-banner-bg);
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 color-mix(in srgb, var(--highlight) 26%, transparent);
+      transition: background 320ms ease, border-color 280ms ease;
+    }
+
+    .settings-gear-wrap {
+      position: relative;
+      flex: none;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+    }
+    .settings-gear {
+      width: 88px;
+      height: 88px;
+      color: var(--highlight);
+      opacity: .9;
+      animation: spin-slow 24s linear infinite;
+      filter: drop-shadow(0 0 16px color-mix(in srgb, var(--highlight) 32%, transparent));
+    }
+    /* Santa hat on Settings gear in Winter! */
+    .gear-santa-hat {
+      position: absolute;
+      top: -12px;
+      left: 6px;
+      width: 52px;
+      height: 42px;
+      transform: rotate(-16deg);
+      display: none;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,.45));
+    }
+    :root[data-theme-mode="seasonal"][data-season="winter"] .gear-santa-hat {
+      display: block;
+    }
+
+    .settings-banner h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.05; }
+    .settings-banner p { margin: 8px 0 0; color: var(--muted); }
+
+    .settings-group { display: grid; gap: 14px; }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .panel-card {
+      padding: 18px;
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      background: var(--surface);
+      display: grid;
+      gap: 12px;
+      align-content: start;
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+    .panel-card h3 { margin: 0; font-size: 16px; font-weight: 700; }
+    .panel-card > p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    /* Featured full-width Seasonal Appearance card */
+    .appearance-mode-card {
+      grid-column: 1 / -1;
+      border-color: color-mix(in srgb, var(--highlight) 35%, var(--divider));
+      background:
+        radial-gradient(ellipse 55% 120% at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+        var(--surface);
+    }
+
+    .mode-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .new-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-surface);
+      border: 1px solid color-mix(in srgb, var(--highlight) 38%, transparent);
+      color: var(--highlight);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Two-column visual radio cards: Стандартный вид / Сезонный вид */
+    .mode-choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .mode-option {
+      position: relative;
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      padding: 13px 14px;
+      border: 1.5px solid var(--divider);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--launcher-bg) 65%, transparent);
+      cursor: pointer;
+      transition: border-color 180ms, background-color 180ms, box-shadow 180ms;
+    }
+    .mode-option:hover {
+      border-color: color-mix(in srgb, var(--highlight) 50%, transparent);
+    }
+    .mode-option:has(input:checked) {
+      border-color: var(--highlight);
+      background: color-mix(in srgb, var(--accent) 13%, var(--launcher-bg));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--highlight) 28%, transparent);
+    }
+    .mode-option input {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      margin: 0;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--highlight);
+    }
+
+    .mode-thumb {
+      width: 58px;
+      height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgb(255 255 255 / .14);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .mode-thumb-standard {
+      background: linear-gradient(135deg, #34516e 0%, #17212f 60%, #111722 100%);
+    }
+    .mode-thumb-seasonal {
+      background: conic-gradient(from 225deg, #2d6294 0deg 90deg, #9b5177 90deg 180deg, #2a8784 180deg 270deg, #b85c34 270deg 360deg);
+    }
+
+    .mode-option-copy strong {
+      display: block;
+      font-size: 15px;
+      padding-right: 22px;
+    }
+    .mode-option-copy span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    /* Sub-panel visible when Сезонный вид is active */
+    .seasonal-subpanel {
+      display: grid;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid color-mix(in srgb, var(--divider) 85%, transparent);
+    }
+
+    .season-cards-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .season-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--launcher-bg) 60%, transparent);
+      text-align: left;
+      transition: border-color 160ms, transform 160ms, background-color 160ms;
+    }
+    .season-tile:hover {
+      transform: translateY(-1px);
+      border-color: color-mix(in srgb, var(--highlight) 50%, transparent);
+    }
+    .season-tile[aria-pressed="true"] {
+      border-color: var(--highlight);
+      background: var(--accent-surface);
+    }
+    .season-tile-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .season-tile small {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .season-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .option-row span { color: var(--muted); }
+
+    .switch {
+      appearance: none;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--launcher-bg);
+      position: relative;
+      cursor: pointer;
+      transition: background-color 180ms, border-color 180ms;
+      flex: none;
+    }
+    .switch::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #dbe5f3;
+      transition: transform 180ms, background-color 180ms;
+    }
+    .switch:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .switch:checked::before {
+      transform: translateX(18px);
+      background: var(--on-accent);
+    }
+
+    .select-input {
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--launcher-bg);
+      color: #eff5fb;
+    }
+
+    .color-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--divider);
+      background: var(--launcher-bg);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .swatch i {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgb(255 255 255 / .25);
+    }
+
+    /* =====================================================================
+       ACCOUNTS SCREEN (с сезонным аксессуаром на голове скина!)
+       ===================================================================== */
+    .account-hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      min-height: 210px;
+      padding: 28px 34px;
+      border-radius: 18px;
+      border: 1px solid color-mix(in srgb, var(--highlight) 24%, var(--divider));
+      background: var(--settings-banner-bg);
+      overflow: hidden;
+    }
+
+    .skin-stage {
+      position: relative;
+      flex: none;
+      width: 132px;
+      height: 132px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--highlight) 20%, transparent), rgba(0, 0, 0, .28));
+      border: 1px solid color-mix(in srgb, var(--highlight) 22%, transparent);
+    }
+
+    .mc-head-wrap {
+      position: relative;
+      width: 78px;
+      height: 78px;
+    }
+    .mc-head {
+      width: 78px;
+      height: 78px;
+      border-radius: 8px;
+      image-rendering: pixelated;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, .48);
+    }
+
+    /* Head accessories per season */
+    .head-acc {
+      position: absolute;
+      pointer-events: none;
+      display: none;
+    }
+    .head-acc.acc-winter {
+      top: -34px;
+      left: -10px;
+      width: 96px;
+      height: 58px;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,.45));
+    }
+    .head-acc.acc-spring {
+      top: -16px;
+      left: -6px;
+      width: 90px;
+      height: 36px;
+      filter: drop-shadow(0 3px 5px rgba(0,0,0,.4));
+    }
+    .head-acc.acc-summer {
+      top: 26px;
+      left: -3px;
+      width: 84px;
+      height: 28px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,.55));
+    }
+    .head-acc.acc-autumn {
+      top: -22px;
+      right: -12px;
+      width: 52px;
+      height: 46px;
+      filter: drop-shadow(0 3px 5px rgba(0,0,0,.45));
+    }
+
+    :root[data-theme-mode="seasonal"][data-season="winter"] .head-acc.acc-winter,
+    :root[data-theme-mode="seasonal"][data-season="spring"] .head-acc.acc-spring,
+    :root[data-theme-mode="seasonal"][data-season="summer"] .head-acc.acc-summer,
+    :root[data-theme-mode="seasonal"][data-season="autumn"] .head-acc.acc-autumn {
+      display: block;
+    }
+
+    .account-copy .kicker {
+      margin: 0;
+      color: var(--highlight);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .account-copy h1 {
+      margin: 6px 0 0;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.08;
+    }
+    .account-copy h1 strong {
+      display: block;
+      color: var(--highlight);
+    }
+    .account-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 12px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgb(0 0 0 / .28);
+      border: 1px solid color-mix(in srgb, var(--highlight) 28%, transparent);
+      font-size: 12px;
+      color: #e2edf8;
+    }
+
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .account-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--divider);
+      background: var(--surface);
+    }
+    .account-row.active {
+      border-color: var(--highlight);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    }
+
+    /* =====================================================================
+       RESPONSIVE + REDUCED MOTION
+       ===================================================================== */
+    @media (max-width: 840px) {
+      .card-list, .mode-choices, .settings-grid, .accounts-grid { grid-template-columns: 1fr; }
+      .season-cards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .garland-bulb, .settings-gear, .brand-ornament.orn-summer { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================
+       ВНЕШНЯЯ ПАНЕЛЬ МАКЕТА (для быстрого сравнения всех видов)
+       =================================================================== -->
+  <div class="showcase-bar" role="region" aria-label="Панель демонстрации макета">
+    <div class="showcase-title">
+      <span class="showcase-badge">Макет 0.1.4.1</span>
+      <strong>Оформление: Стандартный и Сезонный вид</strong>
+    </div>
+    <div class="showcase-controls">
+      <button class="pill-btn" type="button" data-quick-mode="standard" aria-pressed="false">Стандартный</button>
+      <span class="pill-sep" aria-hidden="true"></span>
+      <button class="pill-btn" type="button" data-quick-season="winter" aria-pressed="true">❄ Зима</button>
+      <button class="pill-btn" type="button" data-quick-season="spring" aria-pressed="false">🌸 Весна</button>
+      <button class="pill-btn" type="button" data-quick-season="summer" aria-pressed="false">☀ Лето</button>
+      <button class="pill-btn" type="button" data-quick-season="autumn" aria-pressed="false">🍁 Осень</button>
+      <span class="pill-sep" aria-hidden="true"></span>
+      <button class="pill-btn" type="button" id="quick-auto-btn" title="Определить сезон по системной дате">Авто (Зима)</button>
+      <button class="pill-btn" type="button" id="quick-particles-btn" aria-pressed="true">Эффекты: Вкл</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       ОКНО ЛАУНЧЕРА
+       =================================================================== -->
+  <div class="launcher" id="launcher">
+    <canvas class="season-canvas" id="season-canvas" aria-hidden="true"></canvas>
+
+    <!-- Верхняя панель -->
+    <header class="top-bar">
+      <div class="summer-top-rays" aria-hidden="true"></div>
+      <div class="autumn-top-glow" aria-hidden="true"></div>
+
+      <!-- Весенняя ветка сакуры в углу верхней панели -->
+      <svg class="spring-top-branch" viewBox="0 0 210 56" fill="none" aria-hidden="true">
+        <path d="M210 6 C175 14, 148 18, 118 32 C98 41, 78 44, 58 42" stroke="#6b4b59" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M158 18 C144 8, 134 6, 122 8" stroke="#6b4b59" stroke-width="1.8" stroke-linecap="round"/>
+        <g fill="#f7b3cc">
+          <circle cx="122" cy="8" r="4.5"/><circle cx="127" cy="12" r="4"/><circle cx="117" cy="12" r="3.8"/>
+          <circle cx="152" cy="23" r="5"/><circle cx="158" cy="26" r="4.2"/><circle cx="147" cy="28" r="4"/>
+          <circle cx="96" cy="39" r="5"/><circle cx="102" cy="42" r="4.2"/><circle cx="91" cy="44" r="3.8"/>
+          <circle cx="62" cy="42" r="4.5"/><circle cx="57" cy="38" r="3.6"/>
+        </g>
+        <g fill="#ffe3ef">
+          <circle cx="122" cy="10" r="1.7"/><circle cx="152" cy="26" r="2"/><circle cx="96" cy="42" r="2"/><circle cx="60" cy="41" r="1.6"/>
+        </g>
+      </svg>
+
+      <!-- Зимняя гирлянда под краем верхней панели -->
+      <div class="winter-garland" aria-hidden="true">
+        <svg viewBox="0 0 1100 14" preserveAspectRatio="none">
+          <path d="M0 1 Q55 11 110 1 Q165 11 220 1 Q275 11 330 1 Q385 11 440 1 Q495 11 550 1 Q605 11 660 1 Q715 11 770 1 Q825 11 880 1 Q935 11 990 1 Q1045 11 1100 1"
+                fill="none" stroke="rgba(180,220,255,.55)" stroke-width="1.5"/>
+          <circle class="garland-bulb" cx="55" cy="7.5" r="2.7" fill="#9be2ff" color="#9be2ff"/>
+          <circle class="garland-bulb" cx="165" cy="7.5" r="2.7" fill="#ff7b89" color="#ff7b89"/>
+          <circle class="garland-bulb" cx="275" cy="7.5" r="2.7" fill="#ffe17d" color="#ffe17d"/>
+          <circle class="garland-bulb" cx="385" cy="7.5" r="2.7" fill="#89f0c2" color="#89f0c2"/>
+          <circle class="garland-bulb" cx="495" cy="7.5" r="2.7" fill="#9be2ff" color="#9be2ff"/>
+          <circle class="garland-bulb" cx="605" cy="7.5" r="2.7" fill="#ff7b89" color="#ff7b89"/>
+          <circle class="garland-bulb" cx="715" cy="7.5" r="2.7" fill="#ffe17d" color="#ffe17d"/>
+          <circle class="garland-bulb" cx="825" cy="7.5" r="2.7" fill="#89f0c2" color="#89f0c2"/>
+          <circle class="garland-bulb" cx="935" cy="7.5" r="2.7" fill="#9be2ff" color="#9be2ff"/>
+          <circle class="garland-bulb" cx="1045" cy="7.5" r="2.7" fill="#ffe17d" color="#ffe17d"/>
+        </svg>
+      </div>
+
+      <div class="brand-wrap">
+        <span class="brand">
+          <!-- Шляпка Санты на букве G -->
+          <svg class="brand-ornament orn-winter" viewBox="0 0 40 34" aria-hidden="true">
+            <path d="M7 24 C10 8, 22 4, 33 12 C28 14, 26 19, 27 24 Z" fill="#d93644"/>
+            <path d="M12 19 C15 11, 22 8, 30 12" fill="none" stroke="#ff6b78" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+            <rect x="4" y="21" width="26" height="7" rx="3.5" fill="#f3f8ff"/>
+            <circle cx="34" cy="13" r="4.5" fill="#ffffff"/>
+          </svg>
+          <!-- Цветок сакуры -->
+          <svg class="brand-ornament orn-spring" viewBox="0 0 28 28" aria-hidden="true">
+            <g fill="#f7a8c6">
+              <ellipse cx="14" cy="6.5" rx="3.6" ry="5.5"/>
+              <ellipse cx="14" cy="6.5" rx="3.6" ry="5.5" transform="rotate(72 14 14)"/>
+              <ellipse cx="14" cy="6.5" rx="3.6" ry="5.5" transform="rotate(144 14 14)"/>
+              <ellipse cx="14" cy="6.5" rx="3.6" ry="5.5" transform="rotate(216 14 14)"/>
+              <ellipse cx="14" cy="6.5" rx="3.6" ry="5.5" transform="rotate(288 14 14)"/>
+            </g>
+            <circle cx="14" cy="14" r="3" fill="#ffe785"/>
+          </svg>
+          <!-- Солнце -->
+          <svg class="brand-ornament orn-summer" viewBox="0 0 28 28" aria-hidden="true">
+            <g stroke="#ffd166" stroke-width="2.2" stroke-linecap="round">
+              <path d="M14 2v4M14 22v4M2 14h4M22 14h4M5.5 5.5l2.8 2.8M19.7 19.7l2.8 2.8M22.5 5.5l-2.8 2.8M8.3 19.7l-2.8 2.8"/>
+            </g>
+            <circle cx="14" cy="14" r="5.5" fill="#ffe07d"/>
+          </svg>
+          <!-- Кленовый лист -->
+          <svg class="brand-ornament orn-autumn" viewBox="0 0 30 30" aria-hidden="true">
+            <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z" fill="#f0803c"/>
+            <path d="M15 21 L15 27" stroke="#9e4720" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          GMFN Launcher
+        </span>
+        <span class="season-chip-top" id="top-season-chip">❄ Зима</span>
+      </div>
+
+      <div class="window-controls" aria-hidden="true">
+        <button type="button"><svg viewBox="0 0 20 20"><path d="M3.5 10h13"/></svg></button>
+        <button type="button"><svg viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="1"/></svg></button>
+        <button class="close-window" type="button"><svg viewBox="0 0 20 20"><path d="m5 5 10 10m0-10L5 15"/></svg></button>
+      </div>
+    </header>
+
+    <!-- Навигация -->
+    <nav class="bottom-nav">
+      <div class="nav-tabs" role="tablist" aria-label="Разделы лаунчера">
+        <button class="nav-item" type="button" role="tab" data-tab="play-panel" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 6h10a3.7 3.7 0 0 1 3.6 3l1.3 6.3a2.4 2.4 0 0 1-4 2.2l-3-2.5H9.1l-3 2.5a2.4 2.4 0 0 1-4-2.2L3.4 9A3.7 3.7 0 0 1 7 6Zm.7 3.4v3.6m-1.8-1.8h3.6m5.6.9h.1m2.4-2.3h.1"/>
+          </svg>
+          <span>Играть</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" data-tab="accounts-panel" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 20v-1.5a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4V20"/>
+          </svg>
+          <span>Аккаунты</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" data-tab="settings-panel" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3h4l.4 2.7 1.5.9 2.6-1 2 3.4-2.1 1.7v1.8l2.1 1.7-2 3.4-2.6-1-1.5.9-.4 2.7h-4l-.4-2.7-1.5-.9-2.6 1-2-3.4 2.1-1.7v-1.8L3.5 9l2-3.4 2.6 1 1.5-.9L10 3Z"/>
+            <circle cx="12" cy="11.6" r="2.8"/>
+          </svg>
+          <span>Настройки</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="workspace">
+      <!-- =================================================================
+           ЭКРАН «ИГРАТЬ»
+           ================================================================= -->
+      <section class="screen" id="play-panel" role="tabpanel">
+        <section class="hero" aria-labelledby="instance-title">
+          <!-- Пиксельно-стилизованный фон биома -->
+          <svg class="hero-biome-art" id="hero-biome-art" viewBox="0 0 720 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+
+          <!-- Зимний декор шапки: снежный край и сосульки + ёлочки в углу -->
+          <svg class="hero-season-decor decor-winter" viewBox="0 0 1040 250" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0 H1040 V12 C1000 18 985 8 945 14 C905 20 875 9 830 15 C785 21 755 8 710 13 C660 18 630 10 580 15 C530 20 490 8 440 14 C390 20 350 9 300 15 C250 21 200 10 150 15 C100 20 50 9 0 14 Z"
+                  fill="rgba(232,247,255,.88)"/>
+            <!-- Сосульки -->
+            <path d="M120 13 l5 18 l5 -18 M340 13 l4 14 l4 -14 M620 13 l6 22 l5 -22 M860 13 l5 17 l4 -17 M975 13 l4 13 l4 -13"
+                  fill="rgba(182,231,255,.55)"/>
+          </svg>
+
+          <!-- Весенний декор шапки: ветка сакуры в правом верхнем углу -->
+          <svg class="hero-season-decor decor-spring" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+            <path d="M1040 14 C970 30 920 48 860 72 C820 88 790 82 760 96" stroke="rgba(122,82,99,.78)" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M940 42 C915 22 895 16 868 18" stroke="rgba(122,82,99,.72)" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+            <g fill="#f8b4cf" opacity=".92">
+              <circle cx="870" cy="18" r="7"/><circle cx="880" cy="24" r="6"/><circle cx="862" cy="26" r="5.5"/>
+              <circle cx="916" cy="54" r="8"/><circle cx="927" cy="60" r="6.5"/><circle cx="906" cy="62" r="6"/>
+              <circle cx="826" cy="82" r="7.5"/><circle cx="836" cy="88" r="6"/><circle cx="816" cy="89" r="5.5"/>
+              <circle cx="766" cy="94" r="6.5"/><circle cx="758" cy="89" r="5"/>
+            </g>
+            <g fill="#ffe999">
+              <circle cx="870" cy="21" r="2.2"/><circle cx="916" cy="57" r="2.5"/><circle cx="826" cy="85" r="2.3"/>
+            </g>
+          </svg>
+
+          <!-- Летний декор шапки: тёплое солнце и мягкие лучи -->
+          <svg class="hero-season-decor decor-summer" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+            <defs>
+              <radialGradient id="summer-sun" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffe78c" stop-opacity=".75"/>
+                <stop offset="45%" stop-color="#ffd166" stop-opacity=".22"/>
+                <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="965" cy="46" r="125" fill="url(#summer-sun)"/>
+            <circle cx="965" cy="46" r="22" fill="#ffe999" opacity=".88"/>
+            <path d="M965 46 L760 250 M965 46 L860 250 M965 46 L670 190" stroke="rgba(255,232,145,.13)" stroke-width="26"/>
+          </svg>
+
+          <!-- Осенний декор шапки: тёплые листья в правом углу -->
+          <svg class="hero-season-decor decor-autumn" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+            <path d="M1040 8 C985 26 942 46 894 64" stroke="rgba(128,74,44,.75)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <g transform="translate(955 18) rotate(18)" fill="#f4a261" opacity=".9">
+              <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
+            </g>
+            <g transform="translate(905 42) rotate(-22) scale(1.15)" fill="#e76f51" opacity=".88">
+              <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
+            </g>
+            <g transform="translate(866 56) rotate(10) scale(.9)" fill="#f6c15c" opacity=".85">
+              <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
+            </g>
+          </svg>
+
+          <div class="hero-copy">
+            <span class="selection-badge">Выбранная сборка</span>
+            <h1 id="instance-title">Выживание</h1>
+            <p id="instance-detail">Vanilla 1.21.4 • Последний запуск сегодня</p>
+            <div class="hero-actions">
+              <button class="launch-button" id="launch-button" type="button">
+                <!-- Снежная шапочка на кнопке Играть зимой -->
+                <svg class="launch-snow-cap" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M2 7 C14 1, 30 2, 42 6 C54 9, 68 1, 86 4 C100 6, 110 2, 118 7 C115 11, 102 9, 90 10 C72 12, 54 11, 36 10 C18 9, 8 11, 2 7 Z" fill="#f3f9ff"/>
+                </svg>
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.3a.5.5 0 0 1 .77-.42l8.35 5.7a.5.5 0 0 1 0 .84l-8.35 5.7a.5.5 0 0 1-.77-.42Z"/></svg>
+                <span>Играть</span>
+              </button>
+              <button class="secondary-button" id="demo-open-settings-btn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 3h4l.4 2.7 1.5.9 2.6-1 2 3.4-2.1 1.7v1.8l2.1 1.7-2 3.4-2.6-1-1.5.9-.4 2.7h-4l-.4-2.7-1.5-.9-2.6 1-2-3.4 2.1-1.7v-1.8L3.5 9l2-3.4 2.6 1 1.5-.9L10 3Z"/>
+                  <circle cx="12" cy="11.6" r="2.8"/>
+                </svg>
+                Настройки оформления
+              </button>
+            </div>
+            <p class="launch-status-msg" id="launch-status-msg" role="status"></p>
+          </div>
+        </section>
+
+        <section aria-labelledby="library-title">
+          <header class="library-heading">
+            <div class="library-label">
+              <h2 id="library-title">Ваши сборки</h2>
+              <span class="library-count">3</span>
+            </div>
+            <button class="add-button" type="button" id="demo-add-btn">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5v11m-5.5-5.5h11"/></svg>
+              Добавить версию
+            </button>
+          </header>
+          <ul class="card-list" id="instance-list"></ul>
+        </section>
+      </section>
+
+      <!-- =================================================================
+           ЭКРАН «АККАУНТЫ» (показывает сезонные аксессуары на персонаже)
+           ================================================================= -->
+      <section class="screen" id="accounts-panel" role="tabpanel" hidden>
+        <header class="account-hero">
+          <div class="skin-stage">
+            <div class="mc-head-wrap">
+              <!-- Пиксельная голова Стива / игрока -->
+              <svg class="mc-head" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+                <rect width="8" height="8" fill="#c6906b"/>
+                <rect width="8" height="2" fill="#3b2618"/>
+                <rect x="0" y="2" width="1" height="1" fill="#3b2618"/>
+                <rect x="7" y="2" width="1" height="1" fill="#3b2618"/>
+                <rect x="1" y="4" width="1" height="1" fill="#ffffff"/>
+                <rect x="2" y="4" width="1" height="1" fill="#3b5ea8"/>
+                <rect x="5" y="4" width="1" height="1" fill="#3b5ea8"/>
+                <rect x="6" y="4" width="1" height="1" fill="#ffffff"/>
+                <rect x="3" y="5" width="2" height="1" fill="#9c6b4d"/>
+                <rect x="2" y="6" width="4" height="2" fill="#5e3d28"/>
+                <rect x="3" y="6" width="2" height="1" fill="#b37c5b"/>
+              </svg>
+
+              <!-- ЗИМА: Шляпка Санты на голове -->
+              <svg class="head-acc acc-winter" viewBox="0 0 96 58" aria-hidden="true">
+                <path d="M14 42 C20 12, 54 2, 82 22 C72 26, 68 34, 70 42 Z" fill="#d93644"/>
+                <path d="M24 34 C30 16, 52 10, 74 22" fill="none" stroke="#ff7a86" stroke-width="3.5" stroke-linecap="round" opacity=".5"/>
+                <rect x="8" y="36" width="70" height="15" rx="7.5" fill="#f3f9ff"/>
+                <circle cx="84" cy="24" r="9.5" fill="#ffffff"/>
+              </svg>
+
+              <!-- ВЕСНА: Венок из цветов сакуры -->
+              <svg class="head-acc acc-spring" viewBox="0 0 90 36" aria-hidden="true">
+                <path d="M6 26 Q45 14 84 26" fill="none" stroke="#5db885" stroke-width="4.5" stroke-linecap="round"/>
+                <g fill="#f7a8c6">
+                  <circle cx="20" cy="21" r="6"/><circle cx="38" cy="17" r="6.5"/><circle cx="56" cy="18" r="6"/><circle cx="72" cy="22" r="5.5"/>
+                </g>
+                <g fill="#ffe98a">
+                  <circle cx="20" cy="21" r="2"/><circle cx="38" cy="17" r="2.2"/><circle cx="56" cy="18" r="2"/><circle cx="72" cy="22" r="1.8"/>
+                </g>
+              </svg>
+
+              <!-- ЛЕТО: Пиксельные солнцезащитные очки -->
+              <svg class="head-acc acc-summer" viewBox="0 0 84 28" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="2" y="4" width="80" height="4" fill="#101820"/>
+                <rect x="6" y="8" width="28" height="15" fill="#101820"/>
+                <rect x="50" y="8" width="28" height="15" fill="#101820"/>
+                <rect x="10" y="10" width="8" height="4" fill="#64dfdf" opacity=".75"/>
+                <rect x="54" y="10" width="8" height="4" fill="#64dfdf" opacity=".75"/>
+              </svg>
+
+              <!-- ОСЕНЬ: Осенний кленовый лист на голове -->
+              <svg class="head-acc acc-autumn" viewBox="0 0 52 46" aria-hidden="true">
+                <g transform="translate(8 2) rotate(16)">
+                  <path d="M18 2 L22 12 L33 9 L27 18 L36 22 L24 25 L26 32 L18 28 L10 32 L12 25 L0 22 L9 18 L3 9 L14 12 Z" fill="#f0803c"/>
+                  <path d="M18 28 L18 38" stroke="#9e4720" stroke-width="2.8" stroke-linecap="round"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="account-copy">
+            <p class="kicker">Аккаунты</p>
+            <h1>Добро пожаловать,<strong>TaigaFox</strong></h1>
+            <span class="account-pill" id="account-season-note">❄ Зимний образ профиля</span>
+          </div>
+        </header>
+
+        <div class="accounts-grid">
+          <div class="account-row active">
+            <span style="font-size:20px">🟩</span>
+            <div>
+              <strong>TaigaFox</strong>
+              <div class="card-detail">Лицензия Microsoft • Активен</div>
+            </div>
+          </div>
+          <div class="account-row">
+            <span style="font-size:20px">🧱</span>
+            <div>
+              <strong>Builder</strong>
+              <div class="card-detail">Локальный профиль</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           ЭКРАН «НАСТРОЙКИ → ОФОРМЛЕНИЕ»
+           ================================================================= -->
+      <section class="screen" id="settings-panel" role="tabpanel" hidden>
+        <header class="settings-banner">
+          <div class="settings-gear-wrap" aria-hidden="true">
+            <svg class="settings-gear" viewBox="0 0 104 104">
+              <path fill="currentColor" fill-rule="evenodd" d="M45 5h14l3 12 8 3 11-7 10 10-7 11 3 8 12 3v14l-12 3-3 8 7 11-10 10-11-7-8 3-3 12H45l-3-12-8-3-11 7-10-10 7-11-3-8-12-3V45l12-3 3-8-7-11 10-10 11 7 8-3 3-12Zm7 25a22 22 0 1 0 0 44 22 22 0 0 0 0-44Z"/>
+            </svg>
+            <!-- Шляпка Санты на шестерёнке в настройках! -->
+            <svg class="gear-santa-hat" viewBox="0 0 60 48">
+              <path d="M10 35 C15 10, 36 3, 53 16 C46 19, 43 26, 44 35 Z" fill="#d93644"/>
+              <rect x="6" y="30" width="42" height="10" rx="5" fill="#f3f9ff"/>
+              <circle cx="54" cy="18" r="6" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Настройки</h1>
+            <p>Раздел «Оформление» — выбор между стандартным и сезонным видом для 0.1.4.1.</p>
+          </div>
+        </header>
+
+        <section class="settings-group" aria-labelledby="appearance-heading">
+          <header class="library-heading">
+            <h2 id="appearance-heading">Оформление</h2>
+          </header>
+
+          <div class="settings-grid">
+            <!-- НОВАЯ КАРТОЧКА НАСТРОЕК ДЛЯ 0.1.4.1 -->
+            <section class="panel-card appearance-mode-card" aria-labelledby="theme-mode-heading">
+              <div class="mode-header">
+                <h3 id="theme-mode-heading">Вид интерфейса</h3>
+                <span class="new-pill">Новое в 0.1.4.1</span>
+              </div>
+              <p>Выберите классическое оформление или сезонный вид с атмосферой текущего времени года.</p>
+
+              <div class="mode-choices" role="radiogroup" aria-labelledby="theme-mode-heading">
+                <label class="mode-option">
+                  <input type="radio" name="theme-mode" value="standard">
+                  <span class="mode-thumb mode-thumb-standard" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#badcff" stroke-width="1.8">
+                      <rect x="3" y="4" width="18" height="16" rx="3"/>
+                      <path d="M3 9h18"/>
+                    </svg>
+                  </span>
+                  <span class="mode-option-copy">
+                    <strong>Стандартный вид</strong>
+                    <span>Текущее классическое оформление лаунчера без сезонных элементов.</span>
+                  </span>
+                </label>
+
+                <label class="mode-option">
+                  <input type="radio" name="theme-mode" value="seasonal" checked>
+                  <span class="mode-thumb mode-thumb-seasonal" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round">
+                      <path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>
+                    </svg>
+                  </span>
+                  <span class="mode-option-copy">
+                    <strong>Сезонный вид</strong>
+                    <span>Зима (снег и шляпки Санты), весна (сакура), лето (солнце и светлячки), осень (листопад).</span>
+                  </span>
+                </label>
+              </div>
+
+              <!-- Детали сезонного вида -->
+              <div class="seasonal-subpanel" id="seasonal-subpanel">
+                <div class="option-row">
+                  <strong>Предпросмотр сезонов (в релизе — авто по системной дате)</strong>
+                  <span id="season-active-caption">Активен: Зима</span>
+                </div>
+
+                <div class="season-cards-row">
+                  <button class="season-tile" type="button" data-season-pick="winter" aria-pressed="true">
+                    <span class="season-tile-head"><span>❄ Зима</span><span class="season-dot" style="background:#9be2ff"></span></span>
+                    <small>Снег, гирлянда, сосульки, шляпки Санты</small>
+                  </button>
+                  <button class="season-tile" type="button" data-season-pick="spring" aria-pressed="false">
+                    <span class="season-tile-head"><span>🌸 Весна</span><span class="season-dot" style="background:#f4a8c4"></span></span>
+                    <small>Лепестки сакуры, цветочный венок, пастель</small>
+                  </button>
+                  <button class="season-tile" type="button" data-season-pick="summer" aria-pressed="false">
+                    <span class="season-tile-head"><span>☀ Лето</span><span class="season-dot" style="background:#ffd166"></span></span>
+                    <small>Солнечные лучи, светлячки, очки, бирюза</small>
+                  </button>
+                  <button class="season-tile" type="button" data-season-pick="autumn" aria-pressed="false">
+                    <span class="season-tile-head"><span>🍁 Осень</span><span class="season-dot" style="background:#f4a261"></span></span>
+                    <small>Листопад, кленовые листья, тёплый янтарь</small>
+                  </button>
+                </div>
+
+                <label class="option-row">
+                  <span>Анимация частиц (снег, лепестки, светлячки, листья)</span>
+                  <input class="switch" type="checkbox" role="switch" id="particles-switch" checked>
+                </label>
+              </div>
+            </section>
+
+            <!-- Существующие карточки Оформления для контекста -->
+            <section class="panel-card">
+              <h3>Вид библиотеки</h3>
+              <p>Как показывать сборки на экране «Играть».</p>
+              <select class="select-input" aria-label="Вид библиотеки">
+                <option selected>Карточки</option>
+                <option>Миниатюры</option>
+                <option>Компактный</option>
+              </select>
+            </section>
+
+            <section class="panel-card">
+              <h3>Цвета лаунчера</h3>
+              <p id="colors-hint">В сезонном виде применяется палитра текущего сезона.</p>
+              <div class="color-swatches">
+                <span class="swatch"><i style="background:var(--titlebar)"></i>Верхняя панель</span>
+                <span class="swatch"><i style="background:var(--accent)"></i>Акцент</span>
+                <span class="swatch"><i style="background:var(--highlight)"></i>Подсветка</span>
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const canvas = document.getElementById('season-canvas');
+    const ctx = canvas.getContext('2d');
+    const launcher = document.getElementById('launcher');
+
+    const SEASONS = {
+      winter: {
+        label: '❄ Зима',
+        name: 'Зима',
+        accountNote: '❄ Зимний образ профиля (шляпка Санты)',
+        biome: { sky1: '#152b44', sky2: '#2d5b86', hill1: '#234260', hill2: '#d5ecff', tree: '#1d4455', snow: true },
+      },
+      spring: {
+        label: '🌸 Весна',
+        name: 'Весна',
+        accountNote: '🌸 Весенний образ профиля (венок сакуры)',
+        biome: { sky1: '#2f243d', sky2: '#7c4c6c', hill1: '#3b5c4f', hill2: '#639469', tree: '#f2a2c0', snow: false },
+      },
+      summer: {
+        label: '☀ Лето',
+        name: 'Лето',
+        accountNote: '☀ Летний образ профиля (солнечные очки)',
+        biome: { sky1: '#154b57', sky2: '#2c8a8c', hill1: '#2d7a4f', hill2: '#4fa858', tree: '#26693a', snow: false },
+      },
+      autumn: {
+        label: '🍁 Осень',
+        name: 'Осень',
+        accountNote: '🍁 Осенний образ профиля (кленовый лист)',
+        biome: { sky1: '#381e17', sky2: '#8a4526', hill1: '#59331e', hill2: '#9c5928', tree: '#e3773b', snow: false },
+      },
+      standard: {
+        label: '',
+        name: 'Стандартный',
+        accountNote: 'Стандартный профиль без сезонных эффектов',
+        biome: { sky1: '#1b2c40', sky2: '#355778', hill1: '#274252', hill2: '#39614a', tree: '#2a543c', snow: false },
+      },
+    };
+
+    const INSTANCES = [
+      { id: 'survival', name: 'Выживание', version: '1.21.4', loader: 'Vanilla', modded: false, playtime: '48 ч 15 м', detail: 'Vanilla 1.21.4 • Последний запуск сегодня', tint: ['#2b5470', '#3b6e52', '#264d36'] },
+      { id: 'modded', name: 'Для модов', version: '1.21.4', loader: 'Fabric', modded: true, playtime: '112 ч 40 м', detail: 'Fabric 0.20.1 • Minecraft 1.21.4', tint: ['#3d3461', '#4d5d8c', '#2a3357'] },
+      { id: 'neoforge', name: 'Индустрия', version: '1.21.1', loader: 'NeoForge', modded: true, playtime: '23 ч 05 м', detail: 'NeoForge 21.1 • Minecraft 1.21.1', tint: ['#52362a', '#7c4c30', '#452a1e'] },
+    ];
+
+    let state = {
+      mode: 'seasonal', // 'standard' | 'seasonal'
+      season: detectCurrentSeason(),
+      particles: true,
+      selectedInstance: 'survival',
+    };
+
+    function detectCurrentSeason() {
+      const m = new Date().getMonth() + 1;
+      if (m === 12 || m <= 2) return 'winter';
+      if (m >= 3 && m <= 5) return 'spring';
+      if (m >= 6 && m <= 8) return 'summer';
+      return 'autumn';
+    }
+
+    // Генерация стилизованного SVG-пейзажа в стиле Minecraft
+    function buildBiomeSvg(b, w = 720, h = 280) {
+      return `
+        <defs>
+          <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${b.sky1}"/>
+            <stop offset="100%" stop-color="${b.sky2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="${w}" height="${h}" fill="url(#bsky)"/>
+        <g opacity=".18" fill="#fff">
+          <rect x="140" y="34" width="96" height="18"/><rect x="164" y="24" width="48" height="12"/>
+          <rect x="440" y="52" width="120" height="20"/><rect x="470" y="40" width="56" height="14"/>
+        </g>
+        <path d="M0 210 H120 V184 H240 V160 H360 V176 H480 V142 H600 V168 H720 V280 H0 Z" fill="${b.hill1}"/>
+        <path d="M0 236 H160 V218 H310 V204 H460 V222 H610 V196 H720 V280 H0 Z" fill="${b.hill2}"/>
+        ${b.snow ? `<path d="M0 236 H160 V225 H310 V211 H460 V229 H610 V203 H720 V212 H610 V236 H460 V218 H310 V232 H160 V244 H0 Z" fill="#eef8ff" opacity=".82"/>` : ''}
+        <g>
+          <rect x="520" y="150" width="16" height="58" fill="#4b3222"/>
+          <rect x="492" y="114" width="72" height="42" fill="${b.tree}"/>
+          <rect x="504" y="94" width="48" height="24" fill="${b.tree}"/>
+          <rect x="630" y="138" width="14" height="62" fill="#4b3222"/>
+          <rect x="606" y="106" width="62" height="36" fill="${b.tree}"/>
+          <rect x="616" y="88" width="42" height="20" fill="${b.tree}"/>
+        </g>
+      `;
+    }
+
+    function renderCards() {
+      const list = document.getElementById('instance-list');
+      list.innerHTML = '';
+      for (const inst of INSTANCES) {
+        const li = document.createElement('li');
+        const active = inst.id === state.selectedInstance;
+        li.innerHTML = `
+          <button class="instance-card" type="button" data-id="${inst.id}" aria-pressed="${active}">
+            <span class="card-thumbnail">
+              <svg class="thumb-art" viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="120" fill="${inst.tint[0]}"/>
+                <path d="M0 86 H70 V70 H155 V58 H230 V74 H320 V120 H0 Z" fill="${inst.tint[1]}"/>
+                <path d="M0 100 H100 V90 H210 V82 H320 V120 H0 Z" fill="${inst.tint[2]}"/>
+                <rect x="242" y="54" width="10" height="32" fill="#422c1e"/>
+                <rect x="226" y="34" width="42" height="24" fill="rgba(255,255,255,.16)"/>
+              </svg>
+              <svg class="card-winter-frost" viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 0 H320 V7 C290 12 260 5 230 9 C195 14 160 5 125 9 C90 13 55 5 25 9 C12 11 5 8 0 7 Z" fill="rgba(235,248,255,.85)"/>
+              </svg>
+              <span class="demo-card-loader">${inst.loader}</span>
+              <span class="card-selection" aria-hidden="true">
+                <svg class="card-santa-hat" viewBox="0 0 32 26">
+                  <path d="M4 19 C7 6, 18 2, 27 9 C23 11, 21 15, 22 19 Z" fill="#d93644"/>
+                  <rect x="2" y="16" width="21" height="5.5" rx="2.7" fill="#f5fbff"/>
+                  <circle cx="28" cy="10" r="3.5" fill="#fff"/>
+                </svg>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-6.5"/></svg>
+              </span>
+            </span>
+            <span class="card-caption">
+              <span class="card-title">${inst.name}</span>
+              <span class="card-detail">Minecraft ${inst.version}</span>
+              <span class="card-meta">
+                <span class="card-chip" ${inst.modded ? 'data-modded' : ''}>${inst.loader}</span>
+                <span>Наиграно: ${inst.playtime}</span>
+              </span>
+            </span>
+          </button>
+        `;
+        li.querySelector('button').onclick = () => {
+          state.selectedInstance = inst.id;
+          document.getElementById('instance-title').textContent = inst.name;
+          document.getElementById('instance-detail').textContent = inst.detail;
+          document.getElementById('launch-status-msg').textContent = '';
+          renderCards();
+        };
+        list.append(li);
+      }
+    }
+
+    function applyTheme() {
+      root.dataset.themeMode = state.mode;
+      root.dataset.season = state.season;
+      root.dataset.particles = state.particles ? 'on' : 'off';
+
+      const info = state.mode === 'seasonal' ? SEASONS[state.season] : SEASONS.standard;
+      document.getElementById('top-season-chip').textContent = info.label;
+      document.getElementById('account-season-note').textContent = info.accountNote;
+      document.getElementById('hero-biome-art').innerHTML = buildBiomeSvg(info.biome);
+
+      // Sync toolbar buttons
+      document.querySelector('[data-quick-mode="standard"]').setAttribute('aria-pressed', String(state.mode === 'standard'));
+      for (const btn of document.querySelectorAll('[data-quick-season]')) {
+        btn.setAttribute('aria-pressed', String(state.mode === 'seasonal' && btn.dataset.quickSeason === state.season));
+      }
+      const pBtn = document.getElementById('quick-particles-btn');
+      pBtn.setAttribute('aria-pressed', String(state.particles));
+      pBtn.textContent = `Эффекты: ${state.particles ? 'Вкл' : 'Выкл'}`;
+
+      // Sync Settings screen controls
+      document.querySelector(`input[name="theme-mode"][value="${state.mode}"]`).checked = true;
+      document.getElementById('seasonal-subpanel').hidden = state.mode !== 'seasonal';
+      document.getElementById('season-active-caption').textContent = `Активен: ${SEASONS[state.season].name}`;
+      document.getElementById('particles-switch').checked = state.particles;
+      document.getElementById('colors-hint').textContent = state.mode === 'seasonal'
+        ? `Сейчас активна палитра сезона «${SEASONS[state.season].name}». В стандартном виде используются пользовательские цвета.`
+        : 'Изменения видны сразу (активен стандартный вид).';
+
+      for (const tile of document.querySelectorAll('[data-season-pick]')) {
+        tile.setAttribute('aria-pressed', String(tile.dataset.seasonPick === state.season));
+      }
+
+      resetParticles();
+    }
+
+    // Tabs switching
+    function showTab(tabId) {
+      for (const btn of document.querySelectorAll('.nav-item')) {
+        btn.setAttribute('aria-selected', String(btn.dataset.tab === tabId));
+      }
+      for (const panel of document.querySelectorAll('.screen')) {
+        panel.hidden = panel.id !== tabId;
+      }
+    }
+
+    for (const btn of document.querySelectorAll('.nav-item')) {
+      btn.onclick = () => showTab(btn.dataset.tab);
+    }
+
+    document.getElementById('demo-open-settings-btn').onclick = () => showTab('settings-panel');
+    document.getElementById('launch-button').onclick = () => {
+      const inst = INSTANCES.find(i => i.id === state.selectedInstance);
+      document.getElementById('launch-status-msg').textContent = `Демо: запуск сборки «${inst.name}» (${inst.loader} ${inst.version})…`;
+    };
+    document.getElementById('demo-add-btn').onclick = () => {
+      document.getElementById('launch-status-msg').textContent = 'Демо-режим: каталог версий Mojang доступен в самом лаунчере.';
+    };
+
+    // Quick bar events
+    document.querySelector('[data-quick-mode="standard"]').onclick = () => {
+      state.mode = 'standard';
+      applyTheme();
+    };
+    for (const btn of document.querySelectorAll('[data-quick-season]')) {
+      btn.onclick = () => {
+        state.mode = 'seasonal';
+        state.season = btn.dataset.quickSeason;
+        applyTheme();
+      };
+    }
+    const autoSeason = detectCurrentSeason();
+    const autoBtn = document.getElementById('quick-auto-btn');
+    autoBtn.textContent = `Авто (${SEASONS[autoSeason].name})`;
+    autoBtn.onclick = () => {
+      state.mode = 'seasonal';
+      state.season = detectCurrentSeason();
+      applyTheme();
+    };
+    document.getElementById('quick-particles-btn').onclick = () => {
+      state.particles = !state.particles;
+      applyTheme();
+    };
+
+    // Settings screen events
+    for (const radio of document.querySelectorAll('input[name="theme-mode"]')) {
+      radio.onchange = () => {
+        state.mode = radio.value;
+        applyTheme();
+      };
+    }
+    for (const tile of document.querySelectorAll('[data-season-pick]')) {
+      tile.onclick = () => {
+        state.mode = 'seasonal';
+        state.season = tile.dataset.seasonPick;
+        applyTheme();
+      };
+    }
+    document.getElementById('particles-switch').onchange = (e) => {
+      state.particles = e.target.checked;
+      applyTheme();
+    };
+
+    // =====================================================================
+    // SEASONAL PARTICLE ENGINE (Snow / Sakura Petals / Fireflies / Leaves)
+    // =====================================================================
+    let particles = [];
+    let width = 0, height = 0;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resizeCanvas() {
+      const rect = launcher.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnParticle(randomY = false) {
+      const s = state.season;
+      const x = Math.random() * width;
+      const y = randomY ? Math.random() * height : (s === 'summer' ? height + 12 : -14);
+      if (s === 'winter') {
+        const size = 1.6 + Math.random() * 3.2;
+        return { x, y, size, vy: 0.45 + Math.random() * 1.15, vx: -0.25 + Math.random() * 0.5, phase: Math.random() * 6.28, alpha: 0.35 + Math.random() * 0.55 };
+      }
+      if (s === 'spring') {
+        const colors = ['#f7b2cd', '#ffd1e3', '#f497bc', '#ffe8f2'];
+        return {
+          x, y,
+          size: 4 + Math.random() * 4.5,
+          vy: 0.55 + Math.random() * 0.85,
+          vx: -0.5 - Math.random() * 0.5,
+          rot: Math.random() * 6.28,
+          vrot: (Math.random() - 0.5) * 0.04,
+          phase: Math.random() * 6.28,
+          alpha: 0.45 + Math.random() * 0.45,
+          color: colors[(Math.random() * colors.length) | 0],
+        };
+      }
+      if (s === 'summer') {
+        return {
+          x, y,
+          size: 2 + Math.random() * 2.8,
+          vy: -(0.18 + Math.random() * 0.42),
+          vx: (Math.random() - 0.5) * 0.35,
+          phase: Math.random() * 6.28,
+          alpha: 0.35 + Math.random() * 0.55,
+          color: Math.random() > 0.25 ? '#ffe37d' : '#7ef2e6',
+        };
+      }
+      // autumn
+      const colors = ['#f4a261', '#e76f51', '#f6c15c', '#d95d39', '#c84b31'];
+      return {
+        x, y,
+        size: 5.5 + Math.random() * 5,
+        vy: 0.65 + Math.random() * 0.95,
+        vx: -0.35 + Math.random() * 0.8,
+        rot: Math.random() * 6.28,
+        vrot: (Math.random() - 0.5) * 0.045,
+        phase: Math.random() * 6.28,
+        alpha: 0.52 + Math.random() * 0.4,
+        color: colors[(Math.random() * colors.length) | 0],
+      };
+    }
+
+    function resetParticles() {
+      const counts = { winter: 54, spring: 30, summer: 26, autumn: 28 };
+      const count = counts[state.season] || 0;
+      particles = Array.from({ length: count }, () => spawnParticle(true));
+    }
+
+    function drawFrame(t) {
+      requestAnimationFrame(drawFrame);
+      if (reducedMotion || state.mode !== 'seasonal' || !state.particles) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      const s = state.season;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.phase += 0.02;
+        p.x += p.vx + Math.sin(p.phase) * (s === 'summer' ? 0.32 : 0.45);
+        p.y += p.vy;
+
+        if (s === 'summer' ? p.y < -16 : p.y > height + 18) {
+          particles[i] = spawnParticle(false);
+          continue;
+        }
+        if (p.x < -20) p.x = width + 18;
+        if (p.x > width + 20) p.x = -18;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        if (s === 'winter') {
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = '#eaf7ff';
+          // Чуть «пиксельная» снежинка в духе Minecraft
+          if (p.size > 3.4) {
+            ctx.fillRect(-p.size / 2, -1, p.size, 2);
+            ctx.fillRect(-1, -p.size / 2, 2, p.size);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (s === 'spring') {
+          p.rot += p.vrot;
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.56, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (s === 'summer') {
+          const pulse = 0.45 + 0.55 * Math.sin(t * 0.003 + p.phase * 2);
+          ctx.globalAlpha = p.alpha * pulse;
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = p.color;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        } else if (s === 'autumn') {
+          p.rot += p.vrot;
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size);
+          ctx.quadraticCurveTo(p.size * 0.75, -p.size * 0.15, 0, p.size);
+          ctx.quadraticCurveTo(-p.size * 0.75, -p.size * 0.15, 0, -p.size);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    new ResizeObserver(resizeCanvas).observe(launcher);
+    resizeCanvas();
+    renderCards();
+    applyTheme();
+    requestAnimationFrame(drawFrame);
+  </script>
+</body>
+</html>
