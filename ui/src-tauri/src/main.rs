@@ -10,7 +10,8 @@ use anyhow::{Context, Result, ensure};
 use gmfn_launcher::catalog::{Mojang, VersionFilters};
 use gmfn_launcher::content::migration::{Migration, migrate};
 use gmfn_launcher::content::prism;
-use gmfn_launcher::launch::{LaunchProgress, launch_with_session};
+use gmfn_launcher::content::updates;
+use gmfn_launcher::launch::{LaunchProgress, ModFailure, launch_with_session};
 use gmfn_launcher::library::{
     BannerKind, InstanceSort, Library, LibraryState, NameConflict, RenamePolicy,
 };
@@ -215,6 +216,15 @@ async fn remove_instance(id: Uuid) -> Reply<RemovedInstance> {
             state: lib.state()?,
             cleanup_warning,
         })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_mod_update_check(id: Uuid, enabled: bool) -> Reply<LibraryState> {
+    worker(move |lib| {
+        lib.set_mod_update_check(id, enabled)?;
+        lib.state()
     })
     .await
 }
@@ -439,7 +449,15 @@ async fn set_filters(filters: VersionFilters) -> Reply<LibraryState> {
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+async fn set_instance_sort(instance_sort: InstanceSort) -> Reply<LibraryState> {
+    worker(move |lib| {
+        lib.update_settings(|s| s.instance_sort = instance_sort)?;
+        lib.state()
+    })
+    .await
+}
+
+#[tauri::command]
 async fn set_settings(
     app: AppHandle,
     filters: VersionFilters,
@@ -447,7 +465,6 @@ async fn set_settings(
     sync_game_options: bool,
     fullscreen: Option<bool>,
     discord_rpc: Option<bool>,
-    instance_sort: Option<InstanceSort>,
     rename_policy: Option<RenamePolicy>,
 ) -> Reply<LibraryState> {
     blocking(move || {
@@ -459,9 +476,6 @@ async fn set_settings(
                 s.fullscreen = fullscreen;
                 if let Some(enabled) = discord_rpc {
                     s.discord_rpc = enabled;
-                }
-                if let Some(sort) = instance_sort {
-                    s.instance_sort = sort;
                 }
                 if let Some(policy) = rename_policy {
                     s.rename_policy = policy;
@@ -558,7 +572,11 @@ async fn finish_before_exit<T>(
 }
 
 #[tauri::command]
-async fn launch_instance(app: AppHandle, id: Uuid, progress: Channel<LaunchProgress>) -> Reply<()> {
+async fn launch_instance(
+    app: AppHandle,
+    id: Uuid,
+    progress: Channel<LaunchProgress>,
+) -> Reply<Option<updates::Report>> {
     let sessions = app.state::<Mutex<ActiveOperations>>();
     let stop = Arc::new(AtomicBool::new(false));
     if let Entry::Vacant(slot) = sessions.lock().unwrap().games.entry(id) {
@@ -570,15 +588,25 @@ async fn launch_instance(app: AppHandle, id: Uuid, progress: Channel<LaunchProgr
     let result = finish_before_exit(
         app.clone(),
         worker(move |lib| {
-            launch_with_session(
-                lib,
-                id,
-                |event| {
-                    let _ = progress.send(event);
-                },
-                Some(&stop),
-                |game| handle.state::<discord::Presence>().playing(game),
-            )
+            let send = |event| {
+                let _ = progress.send(event);
+            };
+            let result = launch_with_session(lib, id, send, Some(&stop), |game| {
+                handle.state::<discord::Presence>().playing(game)
+            });
+            let Err(error) = result else { return Ok(None) };
+            let Some(failure) = error.downcast_ref::<ModFailure>() else {
+                return Err(error);
+            };
+            let report = updates::repair(lib, id, failure, send)
+                .map_err(|e| anyhow::anyhow!("{error:#}\nОшибка подбора версий: {e:#}"))?;
+            if report.updates.is_empty() {
+                return Err(anyhow::anyhow!(
+                    "{error:#}\nПодходящих замен не найдено. {}",
+                    report.warnings.join(" ")
+                ));
+            }
+            Ok(Some(report))
         }),
     )
     .await;
@@ -645,6 +673,7 @@ fn main() {
             rename_instance,
             remove_instance,
             set_instance_memory,
+            set_mod_update_check,
             set_instance_pinned,
             instance_mods,
             set_instance_mod_enabled,
@@ -663,6 +692,7 @@ fn main() {
             cancel_prism_import,
             migrate_instance,
             set_filters,
+            set_instance_sort,
             set_settings,
             set_nickname,
             instance_banner,
@@ -677,9 +707,13 @@ fn main() {
             features::curseforge_versions,
             features::content_install,
             features::content_install_draft,
+            features::content_updates,
+            features::mod_history,
+            features::apply_content_versions,
             features::content_files,
             features::content_project_cards,
             features::content_toggle,
+            features::set_mod_update_excluded,
             features::content_remove,
             features::select_account,
             features::remove_account,

@@ -20,7 +20,6 @@ $baseVersion = ($version -split '\.')[0..2] -join '.'
 if ($version.Split('.').Count -eq 4) { $version4 = $version } else { $version4 = "$version.0" }
 if ($BuildNumber -eq 0) { throw 'The build number must be positive.' }
 $tag = "v$version"
-if ($BuildNumber -gt 1) { $tag = "${tag}-build.$BuildNumber" }
 $destination = Join-Path $OutputRoot $tag
 if (Test-Path -LiteralPath $destination) { throw "Output already exists: $destination" }
 

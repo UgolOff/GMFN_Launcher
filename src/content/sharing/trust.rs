@@ -111,6 +111,7 @@ fn scan(lib: &Library, id: Uuid, folder: &Path, lookup: bool) -> Result<Vec<ModR
                         version: pin.version.clone(),
                         sha512: sha512.clone(),
                         card: None,
+                        hold: false,
                     },
                 );
                 changed = true;

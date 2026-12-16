@@ -204,6 +204,26 @@ fn legacy_uuid_worlds_stay_accessible_and_unsafe_directory_names_are_rejected() 
 }
 
 #[test]
+fn duplicate_instance_ids_block_removal_before_any_files_change() -> Result<()> {
+    let dir = tempdir()?;
+    let lib = Library::open(dir.path())?;
+    let version = entry("1.21.4", "release");
+    let first = lib.add_instance(&version, Some("One"))?;
+    let second = lib.add_instance(&version, Some("Two"))?;
+    let games = [lib.game_dir(first.id)?, lib.game_dir(second.id)?];
+    let path = dir.path().join("library.json");
+    let mut state: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    state["instances"][1]["id"] = json!(first.id);
+    let original = serde_json::to_vec(&state)?;
+    fs::write(&path, &original)?;
+
+    assert!(lib.remove_instance(first.id).is_err());
+    assert_eq!(fs::read(path)?, original);
+    assert!(games.iter().all(|game| game.is_dir()));
+    Ok(())
+}
+
+#[test]
 fn removing_an_instance_respects_the_launch_lock_and_preserves_other_files() -> Result<()> {
     let dir = tempdir()?;
     let lib = Library::open(dir.path())?;

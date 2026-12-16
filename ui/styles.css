@@ -295,6 +295,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .launch-status { display: grid; gap: 8px; }
 .launch-status:has(#launcher-status:not(:empty)) { margin-top: 10px; }
 #launcher-status { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.addon-download-files { max-height: 140px; overflow: auto; font-size: 12px; overflow-wrap: anywhere; }
+.addon-download-files label { display: block; margin-bottom: 4px; }
+.addon-download-files progress { display: block; width: 100%; height: 6px; accent-color: var(--accent); }
 #launch-progress, #prism-import-progress {
   appearance: none;
   width: 100%;
@@ -964,7 +967,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .instance-menu {
   position: fixed;
   inset: auto;
-  width: min(248px, calc(100% - 16px));
+  width: min(310px, calc(100% - 16px));
   max-height: calc(100% - 16px);
   margin: 0;
   padding: 8px;
@@ -976,7 +979,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 .instance-menu p { margin: 0; padding: 4px 8px; color: var(--muted); overflow-wrap: anywhere; }
 .instance-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 6px 8px;
   border: 0;
@@ -984,6 +989,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   background: transparent;
   text-align: left;
 }
+.instance-menu button svg { flex: none; width: 17px; height: 17px; stroke-width: 1.8; }
+.instance-menu button:disabled { color: var(--muted); }
+.addon-updates { width: min(660px, calc(100% - 32px)); max-height: calc(100% - 32px); }
+.addon-updates form { min-width: 0; }
+.addon-updates p, .addon-updates label { overflow-wrap: anywhere; }
+.addon-updates .addon-list { overflow: auto; max-height: 45vh; min-width: 0; }
+.addon-updates label:has(input):not([hidden]) { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.addon-updates label:has(input):hover { background: var(--accent-surface); }
+.addon-updates label span { display: grid; gap: 4px; min-width: 0; }
+.addon-updates input { flex: none; accent-color: var(--accent); width: 17px; height: 17px; }
+.addon-updates footer button { min-height: 38px; padding: 7px 12px; }
 .instance-menu button:hover, .instance-menu button:focus-visible {
   background: var(--accent-surface);
   outline-offset: -2px;

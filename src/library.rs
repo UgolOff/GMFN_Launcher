@@ -91,6 +91,10 @@ pub struct Instance {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     directory_name: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub skip_mod_update_check: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) mod_update_exclusions: BTreeMap<String, bool>,
     pub memory_mib: Option<NonZeroU32>,
     #[serde(default)]
     pub loader: Option<Loader>,
@@ -212,8 +216,14 @@ impl Library {
             "Неизвестная версия формата library.json: {}",
             state.format_version
         );
+        let mut ids = std::collections::HashSet::new();
         let mut directories = std::collections::HashSet::new();
         for instance in &state.instances {
+            ensure!(
+                ids.insert(instance.id),
+                "В library.json повторяется ID сборки: {}",
+                instance.id
+            );
             ensure!(
                 directories.insert(instance.directory()?.to_ascii_lowercase()),
                 "Две записи library.json указывают на одну папку сборки"
@@ -304,6 +314,8 @@ impl Library {
             version_id: version.id.clone(),
             loader,
             memory_mib: None,
+            skip_mod_update_check: false,
+            mod_update_exclusions: BTreeMap::new(),
             directory_name: None,
             catalog_pack: None,
             pinned: false,
@@ -439,6 +451,28 @@ impl Library {
     pub fn set_memory(&self, id: Uuid, memory_mib: Option<NonZeroU32>) -> Result<()> {
         self.update(|state| {
             state.instance_mut(id)?.memory_mib = memory_mib;
+            Ok(())
+        })
+    }
+
+    pub(crate) fn set_mod_update_exclusion(
+        &self,
+        id: Uuid,
+        key: String,
+        excluded: bool,
+    ) -> Result<()> {
+        self.update(|state| {
+            state
+                .instance_mut(id)?
+                .mod_update_exclusions
+                .insert(key, excluded);
+            Ok(())
+        })
+    }
+
+    pub fn set_mod_update_check(&self, id: Uuid, enabled: bool) -> Result<()> {
+        self.update(|state| {
+            state.instance_mut(id)?.skip_mod_update_check = !enabled;
             Ok(())
         })
     }

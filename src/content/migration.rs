@@ -446,7 +446,7 @@ fn curse_project(catalog: &Catalog<'_>, path: &Path, size: u64) -> Result<Option
 }
 
 // CurseForge uses MurmurHash2 (seed 1) on bytes with ASCII whitespace removed.
-fn curse_fingerprint(mut input: impl Read + Seek, size: u64) -> Result<(u32, String)> {
+pub(super) fn curse_fingerprint(mut input: impl Read + Seek, size: u64) -> Result<(u32, String)> {
     const M: u32 = 0x5bd1e995;
     let keep = |byte: u8| !matches!(byte, 9 | 10 | 13 | 32);
     let mut buffer = [0; 32 * 1024];

@@ -137,6 +137,7 @@ fn a_failed_copy_does_not_publish_a_new_instance() -> Result<()> {
 
 fn download(source: Source, project: &str, name: &str, bytes: &[u8]) -> Download {
     Download {
+        date: String::new(),
         source,
         kind: ContentKind::Mod,
         project: project.into(),
@@ -151,6 +152,7 @@ fn download(source: Source, project: &str, name: &str, bytes: &[u8]) -> Download
         sha512: None,
         required: vec![],
         optional: vec![],
+        conflicts: vec![],
     }
 }
 

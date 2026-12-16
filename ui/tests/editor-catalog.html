@@ -20,11 +20,25 @@
   const installs = [], modrinthPins = [];
   function installed() {
     if (!files.some(f => f.project.id === '42')) files.push({ fileName: 'automation.jar', enabled: true, project: { source: 'curseforge', id: '42', card } });
-    return ['automation.jar'];
+    return { installed: ['automation.jar'], skipped: [] };
   }
   mockIPC((command, args) => {
     switch (command) {
       case 'content_files': return args.kind === 'mod' ? files.slice() : [];
+      case 'set_mod_update_excluded': {
+        const file = files.find(file => file.fileName === args.fileName);
+        file.skipUpdates = args.excluded;
+        return;
+      }
+      case 'content_updates':
+        check(args.beforeLaunch === true, 'Проверка в сборке должна учитывать версии после отката');
+        return { updates: files.some(file => file.fileName === 'automation.jar' && !file.skipUpdates)
+          ? [{ current: { kind: 'mod', fileName: 'automation.jar' }, target: { label: '3' } }]
+          : [], warnings: [], unknown: 0 };
+      case 'mod_history': return { current: {fileName:args.fileName,source:'curseforge',label:'2'}, versions:[{id:'10',label:'1',date:'2025-01-01',stable:true}] };
+      case 'apply_content_versions':
+        check(args.items[0].version === '10' && args.items[0].current.fileName === 'automation.jar', 'Неверный выбор версии для отката');
+        files[1] = {...files[1], fileName:'automation-old.jar'}; return;
       case 'content_project_cards':
         check(args.source === 'modrinth' && args.projects.join() === 'old', 'Ожидался запрос метаданных старого мода');
         return legacyRequest.promise;
@@ -49,10 +63,12 @@
         installs.push('direct');
         return installed();
       case 'content_install_draft':
+        args.progress.onmessage({stage:'Загрузка дополнений',completed:0,total:1,file:{name:'automation.jar',completed:42,total:100}});
+        check(find('.addon-download-files progress')?.position === 0.42, 'Нет прогресса скачивания мода');
         if (args.items[0].source === 'modrinth') {
           check(args.id === 'test' && args.items.length === 1 && args.items[0].projectId === modrinth.project_id, 'Мод Modrinth не дошёл до установки');
           modrinthPins.push(args.items[0].versionId);
-          return ['example.jar'];
+          return { installed: ['example.jar'], skipped: [] };
         }
         check(args.id === 'test' && args.items.length === 1 && args.items[0].source === 'curseforge'
           && args.items[0].projectId === '42' && args.items[0].versionId === null && args.items[0].includeDependencies,
@@ -74,6 +90,10 @@
   const tick = () => new Promise(resolve => setTimeout(resolve, 0));
   function check(ok, message) { if (!ok) throw new Error(message); }
   const find = selector => frame.contentDocument.querySelector(selector);
+  async function waitForProject() {
+    for (let i = 0; i < 100 && !find('#projects .project-action'); ++i) await tick();
+    check(find('#projects .project-action'), `Нет карточки Modrinth: ${find('#result-count').textContent}`);
+  }
   function checkCard(row, expected) {
     check(row?.querySelector('strong').textContent === expected.title, 'Неверное название мода');
     check(row.querySelector('.collection-row-description').textContent === expected.description, 'Нет краткого описания');
@@ -84,6 +104,7 @@
   try {
     await new Promise(resolve => { frame.onload = resolve; frame.src = '/editor.html'; });
     connectEditor(frame, { id: 'test', versionId: '1.21.4', loader: { kind: 'fabric', version: '0.16.10' } }, {
+      getModUpdateCheck: () => true, setModUpdateCheck: async () => {},
       getMemory: () => 2048, library: () => [], contentChanged: async () => {},
     });
     find('.sections [data-kind=mod]').click();
@@ -114,7 +135,7 @@
     check(!versionReads && !installs.length && add.textContent === 'В черновике', 'Быстрое добавление не должно скачивать мод');
     find('#collection-button').click(); await tick();
     checkCard(find('#draft-mods li'), card);
-    check(!find('#download-mods').hidden && !find('#downloaded-mods li:has(input:checked)'), 'Мод CurseForge должен ждать подтверждения скачивания');
+    check(!find('#download-mods').hidden && !find('#downloaded-mods li:has(.mod-toggle input:checked)'), 'Мод CurseForge должен ждать подтверждения скачивания');
     const edit = find('#draft-mods li button');
     check(edit.textContent === 'Зависимости', 'Черновик CurseForge должен открывать настройки зависимостей');
     edit.click(); await tick();
@@ -126,11 +147,24 @@
     check(!installs.length && !projectDialog.open && frame.contentDocument.querySelectorAll('#draft-mods li').length === 1, 'Выбор зависимостей должен обновить черновик без скачивания');
     find('#download-mods').click(); await tick();
     check(installs.join() === 'with-optional' && !find('#draft-mods li'), 'Загрузка CurseForge должна начинаться только из черновика');
-    checkCard(find('#downloaded-mods li:has(input:checked)'), card);
-    const oldSwitch = find('#downloaded-mods input:not(:checked)');
+    checkCard(find('#downloaded-mods li:has(.mod-toggle input:checked)'), card);
+    check(find('#downloaded-mods li:has(.mod-toggle input:checked) .mod-update-available')?.textContent === 'Доступно обновление', 'Нет отметки о новой версии');
+    find('#downloaded-mods li:has(.mod-toggle input:checked) .mod-update-preference input').click(); await tick();
+    check(find('#downloaded-mods li:has(.mod-toggle input:checked) .mod-update-preference input').checked, 'Исключение мода не сохранилось');
+    check(!find('#downloaded-mods .mod-update-available'), 'Исключённый мод показывает обновление');
+    find('#downloaded-mods li:has(.mod-toggle input:checked) .mod-update-preference input').click(); await tick();
+    check(find('#downloaded-mods .mod-update-available'), 'Обновление не показано после снятия галочки');
+    const oldSwitch = find('#downloaded-mods .mod-toggle input:not(:checked)');
     legacyRequest.resolve({ old: legacy }); await tick();
     checkCard(oldSwitch.closest('li'), legacy);
-    check(find('#downloaded-mods input:not(:checked)') === oldSwitch, 'Обновление карточки заменило переключатель');
+    check(find('#downloaded-mods .mod-toggle input:not(:checked)') === oldSwitch, 'Обновление карточки заменило переключатель');
+    find('#downloaded-mods li:has(.mod-toggle input:checked) .rollback-mod').click(); await tick();
+    const rollback = find('.mod-rollback');
+    check(rollback.open && rollback.querySelector('select').value === '10', 'Не показана предыдущая версия');
+    const rollbackClosed = new Promise(resolve => rollback.addEventListener('close',resolve,{once:true}));
+    rollback.querySelector('.action').click(); await rollbackClosed; await tick();
+    check(find('#downloaded-mods').textContent.includes('automation-old.jar'), 'Список не обновился после отката');
+    check(!find('#downloaded-mods .mod-update-available'), 'После отката осталась отметка об обновлении');
 
     unavailable = true;
     find('#back-to-catalog').click(); await tick();
@@ -145,16 +179,20 @@
     check(search.gameVersion === null, 'Фильтр версии Minecraft нельзя снять');
     find('.sections [data-kind=mod]').click();
     find('[data-source=modrinth]').click(); await tick();
+    await waitForProject();
     check(find('.search-controls #sort') === sort, 'Сортировка Modrinth должна остаться рядом с поиском');
     find('#projects .project-action').click(); await tick();
+    for (let i = 0; i < 100 && !find('#draft-mods li'); ++i) await tick();
     find('#collection-button').click();
     checkCard(find('#draft-mods li'), modrinth);
     check(find('#draft-mods li button').textContent === 'Версия', 'В черновике Modrinth исчез выбор версии');
     find('#download-mods').click(); await tick();
     check(modrinthPins.length === 1 && modrinthPins[0] === null, 'Быстрое добавление не должно закреплять версию мода');
     find('#back-to-catalog').click(); await tick();
+    await waitForProject();
     find('#projects .version-button').click(); await tick();
     const versions = find('#project-dialog select');
+    for (let i = 0; i < 100 && !versions.querySelector('option[value="v1"]'); ++i) await tick();
     check(versions.value === '', 'По умолчанию версия подбирается автоматически');
     versions.value = 'v1'; versions.dispatchEvent(new Event('change'));
     find('#project-dialog-install').click(); await tick();

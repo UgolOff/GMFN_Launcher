@@ -13,6 +13,7 @@ resolver = "3"
 [dependencies]
 anyhow = "1"
 base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 dirs = "6"
 flate2 = "1"
 getrandom = { version = "0.3", features = ["std"] }
@@ -21,6 +22,8 @@ md-5 = "0.10"
 object = { version = "0.41", default-features = false, features = ["read_core", "elf", "macho", "pe", "std"] }
 rayon = "1"
 regex = "1"
+semver = "1"
+toml = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "native-tls", "json", "multipart"] }
 png = "0.18"
 serde = { version = "1", features = ["derive"] }

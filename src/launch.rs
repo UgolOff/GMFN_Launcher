@@ -22,6 +22,15 @@ pub struct LaunchProgress {
     pub stage: std::borrow::Cow<'static, str>,
     pub completed: u64,
     pub total: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<FileProgress>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FileProgress {
+    pub name: String,
+    pub completed: u64,
+    pub total: u64,
 }
 
 impl LaunchProgress {
@@ -34,6 +43,7 @@ impl LaunchProgress {
             stage: stage.into(),
             completed,
             total,
+            file: None,
         }
     }
 }
@@ -392,6 +402,8 @@ pub fn launch_with_session<T>(
         "До запуска Java: {} мс",
         started.elapsed().as_millis()
     )?;
+    let latest = game.join("logs/latest.log");
+    let previous = log_tail(&latest);
     let mut child = command
         .spawn()
         .with_context(|| format!("Не удалось запустить {}", java.display()))?;
@@ -472,6 +484,12 @@ pub fn launch_with_session<T>(
     if stopped {
         return activity;
     }
+    if !status.success() {
+        let diagnostics = incompatibility_diagnostics(&log, &latest, previous);
+        if !diagnostics.is_empty() {
+            return Err(ModFailure { diagnostics, log }.into());
+        }
+    }
     ensure!(
         status.success(),
         "Minecraft {} завершился с ошибкой ({status}). Журнал: {}",
@@ -484,6 +502,75 @@ pub fn launch_with_session<T>(
             .context("Не удалось сохранить общие настройки Minecraft")?;
     }
     activity.context("Не удалось сохранить статистику Minecraft")
+}
+
+#[derive(Debug)]
+pub struct ModFailure {
+    pub(crate) diagnostics: Vec<String>,
+    log: std::path::PathBuf,
+}
+
+impl std::fmt::Display for ModFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Несовместимые версии модов:\n{}\nЖурнал: {}",
+            self.diagnostics.join("\n"),
+            self.log.display()
+        )
+    }
+}
+impl std::error::Error for ModFailure {}
+
+fn log_tail(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
+    use std::io::{Seek, SeekFrom};
+    let mut file = File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(262_144)))
+        .ok()?;
+    let mut bytes = Vec::new();
+    file.take(262_144).read_to_end(&mut bytes).ok()?;
+    Some((len, bytes))
+}
+
+fn incompatibility_diagnostics(
+    log: &std::path::Path,
+    latest: &std::path::Path,
+    previous: Option<(u64, Vec<u8>)>,
+) -> Vec<String> {
+    let mut result = Vec::new();
+    for (path, old) in [(log, None), (latest, previous)] {
+        let Some((len, bytes)) = log_tail(path) else {
+            continue;
+        };
+        let mut bytes = bytes.as_slice();
+        if let Some((old_len, tail)) = old
+            && len >= old_len
+        {
+            let overlap = bytes.len().saturating_sub((len - old_len) as usize);
+            if tail.ends_with(&bytes[..overlap]) {
+                bytes = &bytes[overlap..];
+            }
+        }
+        for line in String::from_utf8_lossy(bytes).lines() {
+            let lower = line.to_ascii_lowercase();
+            if (lower.contains("requires") && (lower.contains("version") || lower.contains("mod ")))
+                || lower.contains("expected range:")
+                || lower.contains("replace mod ")
+                || lower.contains("depends on ")
+                || lower.contains("currently, ")
+            {
+                let line: String = line.trim().chars().take(1200).collect();
+                if !result.contains(&line) {
+                    result.push(line);
+                }
+                if result.len() >= 64 {
+                    return result;
+                }
+            }
+        }
+    }
+    result
 }
 
 fn redact_log(input: impl Read, mut output: impl Write, token: &str) -> std::io::Result<()> {
@@ -560,6 +647,29 @@ fn expand(mut template: &str, vars: &HashMap<&str, OsString>) -> Result<OsString
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diagnostics_ignore_old_latest_log() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let log = dir.path().join("launcher.log");
+        let latest = dir.path().join("latest.log");
+        let old = "Mod old requires example version 1\n";
+        fs::write(&latest, old)?;
+        let previous = log_tail(&latest);
+        assert!(incompatibility_diagnostics(&log, &latest, previous.clone()).is_empty());
+        let fresh = "Mod fresh requires example version 2";
+        fs::write(&latest, format!("{old}{fresh}"))?;
+        assert_eq!(
+            incompatibility_diagnostics(&log, &latest, previous.clone()),
+            [fresh]
+        );
+        fs::write(&latest, fresh)?;
+        assert_eq!(
+            incompatibility_diagnostics(&log, &latest, previous),
+            [fresh]
+        );
+        Ok(())
+    }
 
     #[test]
     fn offline_identity_and_paths_match_the_java_client() -> Result<()> {

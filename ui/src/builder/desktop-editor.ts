@@ -1,11 +1,15 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import markup from '../../../demo/build-editor/index.html?raw';
 import { versionLabel, type PlayInstance } from '../play-screen';
 import { categoryGroups, projects, releases, projectUrl, sources, titles, type Category, type Groups, type Project, type Release, type Source } from './desktop-catalog';
 import { loadDependencyNames, type CatalogKind, type ContentKind } from './modrinth';
 import { connectGeneral } from './editor-general';
+import { downloadRows, rollbackMod, scanAddons, type Progress } from './content-updates';
+import { ArrowUp, createElement, History } from 'lucide';
 
 type Actions = {
+  getModUpdateCheck(): boolean;
+  setModUpdateCheck(enabled: boolean): Promise<void>;
   getMemory(): number | null;
   setMemory(limit: number | null): Promise<void>;
   contentChanged(): Promise<void>;
@@ -17,7 +21,7 @@ type Actions = {
 type Choice = { project: Project; source: Source; kind: CatalogKind };
 type ProjectCard = Pick<Project, 'title' | 'description' | 'icon_url'>;
 type FileEntry = {
-  fileName: string; enabled: boolean; kind: ContentKind;
+  fileName: string; enabled: boolean; kind: ContentKind; skipUpdates?: boolean;
   project?: { source: Source; id: string; card?: ProjectCard };
 };
 type Draft = { choice: Choice; release?: Release; includeDependencies: boolean };
@@ -67,7 +71,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     find('feedback').textContent = text; window.clearTimeout(feedbackTimer);
     feedbackTimer = window.setTimeout(() => { find('feedback').textContent = ''; }, 8500);
   };
-  connectGeneral(frame, instance, actions.getMemory, actions.setMemory);
+  connectGeneral(frame, instance, actions);
   find('back-to-library').hidden = false;
   button('back-to-library').onclick = () => frame.dispatchEvent(new Event('gmfn-back-to-library'));
   const gameVersion = () => kind === 'modpack' ? game.value : instance.versionId;
@@ -100,6 +104,22 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     }
     return cached;
   }
+  let updateScan = 0;
+  let availableUpdates = new Set<string>();
+
+  async function refreshAvailableUpdates() {
+    const scan = ++updateScan;
+    availableUpdates.clear();
+    collection();
+    if (!actions.getModUpdateCheck() || !files.some(file => file.kind === 'mod' && !file.skipUpdates)) return;
+    const report = await scanAddons(instance.id, true);
+    if (scan !== updateScan || active !== 'collection' || !frame.isConnected || !actions.getModUpdateCheck()) return;
+    availableUpdates = new Set(report.updates.filter(update => update.current.kind === 'mod' && !update.rollback)
+      .map(update => update.current.fileName));
+    collection();
+    if (report.warnings.length) feedback(report.warnings.join(' '));
+  }
+
   async function readFiles() {
     const n = ++fileRead;
     try {
@@ -112,7 +132,8 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       // A background refresh must not replace the switch or button under the user's pointer.
       if (JSON.stringify(next) !== JSON.stringify(files)) {
         files = next;
-        collection();
+        if (active === 'collection') void refreshAvailableUpdates();
+        else collection();
       }
     } catch (error) { if (n === fileRead) feedback(String(error)); }
   }
@@ -141,10 +162,18 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     catch (error) { if (dialog.open) find('project-dialog-hint').textContent = String(error); else feedback(String(error)); }
     finally { changing = false; doc.querySelector('main')!.inert = false; confirm.disabled = confirmWasDisabled; }
   }
-  function install(items: Draft[]) {
-    return invoke<InstallReport>('content_install_draft', { id: instance.id, items: items.map(({ choice, release, includeDependencies }) => ({
-      source: choice.source, kind: choice.kind, projectId: choice.project.project_id, versionId: release?.id ?? null, includeDependencies,
-    })) });
+  async function install(items: Draft[], anchor: HTMLElement) {
+    const rows = downloadRows(doc);
+    anchor.after(rows.list);
+    const progress = new Channel<Progress>(({ file }) => { if (file) rows.update(file); });
+    try {
+      return await invoke<InstallReport>('content_install_draft', { id: instance.id, progress, items: items.map(({ choice, release, includeDependencies }) => ({
+        source: choice.source, kind: choice.kind, projectId: choice.project.project_id, versionId: release?.id ?? null, includeDependencies,
+      })) });
+    } finally {
+      progress.onmessage = () => {};
+      rows.list.remove();
+    }
   }
   function report(text: string, { installed, skipped }: InstallReport) {
     const names = installed.length ? installed.join(', ') : 'ничего не загружено';
@@ -216,7 +245,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
         if (pack) await actions.selectPack(pack.id);
         else await actions.importPack(choice.source, choice.project.project_id, release.id);
       } else {
-        const result = await install([{ choice, release, includeDependencies: withOptional }]);
+        const result = await install([{ choice, release, includeDependencies: withOptional }], find('project-dialog-hint'));
         await readFiles();
         feedback(report('Установлено', result));
         if (choice.kind === 'shader') await offerShaderSupport();
@@ -490,6 +519,43 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       const el = row(name, card?.description ?? '', card?.icon_url, meta), remove = el.querySelector('button')!;
       const toggle = clone<HTMLLabelElement>('mod-toggle-template'), input = toggle.querySelector('input')!;
       input.checked = f.enabled; input.setAttribute('aria-label', `Использовать ${name}`); remove.before(toggle);
+      if (f.kind === 'mod') {
+        if (!f.skipUpdates && availableUpdates.has(f.fileName)) {
+          const badge = doc.createElement('p');
+          badge.className = 'mod-update-available';
+          badge.append(createElement(ArrowUp), 'Доступно обновление');
+          el.querySelector('.collection-row-copy')!.append(badge);
+        }
+        const preference = doc.createElement('label');
+        preference.className = 'mod-update-preference';
+        const skip = doc.createElement('input');
+        skip.type = 'checkbox';
+        skip.checked = !!f.skipUpdates;
+        skip.setAttribute('aria-label', `Не проверять обновления: ${name}`);
+        preference.append(skip, 'Не проверять обновления');
+        el.querySelector('.collection-row-copy')!.append(preference);
+        skip.onchange = () => { void change(async () => {
+          try {
+            await invoke('set_mod_update_excluded', { id: instance.id, fileName: f.fileName, excluded: skip.checked });
+            await readFiles();
+          } finally {
+            skip.checked = !!files.find(file => file.fileName === f.fileName && file.kind === 'mod')?.skipUpdates;
+          }
+        }); };
+        const rollback = doc.createElement('button');
+        rollback.className = 'secondary rollback-mod';
+        rollback.title = `Откатить версию мода ${name}`;
+        rollback.setAttribute('aria-label', rollback.title);
+        rollback.setAttribute('aria-haspopup', 'dialog');
+        rollback.append(createElement(History));
+        toggle.before(rollback);
+        rollback.onclick = () => { void change(async () => {
+          if (!await rollbackMod(doc, instance.id, f.fileName, name)) return;
+          await readFiles();
+          await actions.contentChanged();
+          feedback('Установлена выбранная версия мода.');
+        }); };
+      }
       if (project && !card) {
         void legacyCards.get(`${project.source}:${project.id}`)?.then(details => {
           if (!details || !el.isConnected) return;
@@ -519,7 +585,8 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
         status.textContent = `Скачивается ${index + 1} из ${items.length}: ${item.choice.project.title}`;
         collection();
         try {
-          const result = await install([item]);
+          const row = find('draft-mods').querySelector<HTMLElement>('[data-downloading] .mod-download-status');
+          const result = await install([item], row ?? status);
           total.installed.push(...result.installed);
           total.skipped.push(...result.skipped);
           draft.delete(key);
@@ -546,7 +613,11 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     if (next === 'catalog') { void configure(); collection(); }
     else {
       window.clearTimeout(timer); request.abort(); request = new AbortController();
-      if (next === 'collection') { collection(); void readFiles(); }
+      if (next === 'collection') {
+        collection();
+        const previous = files;
+        void readFiles().then(() => { if (files === previous && active === 'collection') void refreshAvailableUpdates(); });
+      }
     }
   }
   for (const b of kindTabs) {

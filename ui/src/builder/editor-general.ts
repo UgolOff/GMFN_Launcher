@@ -1,11 +1,32 @@
 import { loaderNames, versionLabel, type PlayInstance } from '../play-screen';
 
-export function connectGeneral(frame: HTMLIFrameElement, instance: PlayInstance, getMemory: () => number | null, save: (limit: number | null) => Promise<void>) {
+export function connectGeneral(frame: HTMLIFrameElement, instance: PlayInstance, { getMemory, setMemory, getModUpdateCheck, setModUpdateCheck }: {
+  getMemory(): number | null;
+  setMemory(limit: number | null): Promise<void>;
+  getModUpdateCheck(): boolean;
+  setModUpdateCheck(enabled: boolean): Promise<void>;
+}) {
   const doc = frame.contentDocument!;
   const input = doc.querySelector<HTMLInputElement>('#memory-value')!, slider = doc.querySelector<HTMLInputElement>('#memory-slider')!;
   const inherit = doc.querySelector<HTMLInputElement>('#use-default-memory')!;
   const scale = doc.querySelector<HTMLElement>('#memory-scale')!, ticks = doc.getElementById('memory-ticks')!;
   const message = doc.createElement('p'); message.setAttribute('role', 'status'); scale.after(message);
+  const updateCheck = doc.querySelector<HTMLInputElement>('#check-mod-updates')!;
+  const updateMessage = doc.getElementById('mod-update-setting-status')!;
+  updateCheck.checked = getModUpdateCheck();
+  updateCheck.onchange = async () => {
+    updateCheck.disabled = true;
+    updateMessage.hidden = true;
+    try { await setModUpdateCheck(updateCheck.checked); }
+    catch (error) {
+      updateMessage.textContent = String(error);
+      updateMessage.hidden = false;
+    }
+    finally {
+      updateCheck.checked = getModUpdateCheck();
+      updateCheck.disabled = false;
+    }
+  };
   let custom = getMemory(), saving = false;
   input.min = '1'; input.max = '4294967295';
   doc.getElementById('pack-target')!.textContent = `Minecraft ${versionLabel(instance)}`;
@@ -39,7 +60,7 @@ export function connectGeneral(frame: HTMLIFrameElement, instance: PlayInstance,
     const next = inherit.checked ? null : input.valueAsNumber;
     if (next !== null) custom = next;
     saving = true; inherit.disabled = slider.disabled = input.disabled = true;
-    try { await save(next); message.textContent = 'Лимит сохранён.'; }
+    try { await setMemory(next); message.textContent = 'Лимит сохранён.'; }
     catch (error) { message.textContent = String(error); }
     finally { saving = false; sync(); }
   }

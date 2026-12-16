@@ -179,6 +179,9 @@ h2 { font-size: 20px; line-height: 1.2; }
 .installed-row[data-draft] { border-color: var(--tint-border); }
 .installed-row[data-downloading] { border-color: var(--accent); }
 .mod-download-status { color: var(--accent); font-size: 12px; }
+.addon-download-files { max-height: 140px; overflow: auto; overflow-wrap: anywhere; font-size: 12px; }
+.addon-download-files label { display: block; }
+.addon-download-files progress { display: block; width: 100%; height: 6px; accent-color: var(--accent); }
 .project-details { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 11px; min-width: 0; }
 .project-image { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--border); border-radius: 11px; background: #303a47; }
 .project-copy { display: grid; gap: 4px; min-width: 0; }
@@ -201,7 +204,7 @@ h2 { font-size: 20px; line-height: 1.2; }
 @keyframes install { from { transform: scaleX(.04); } }
 
 .page { flex: 1; min-height: 0; padding: 16px 20px; }
-.overview, .memory-card { max-width: 620px; margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.overview, .memory-card, .mod-update-card { max-width: 620px; margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
 .overview { overflow: hidden; }
 .overview > img { display: block; width: 100%; height: clamp(90px, 20dvh, 175px); object-fit: cover; object-position: 50% 44%; }
 .overview dl { display: grid; gap: 8px; padding: 12px; }
@@ -209,7 +212,8 @@ h2 { font-size: 20px; line-height: 1.2; }
 .overview dt { color: var(--muted); }
 .overview dd { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 
-.memory-card { display: grid; gap: 8px; padding: 14px; }
+.mod-update-card h3, .mod-update-card p { margin: 0; }
+.memory-card, .mod-update-card { display: grid; gap: 8px; padding: 14px; }
 .memory-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .memory-header h3 { font-size: 16px; }
 .memory-value, .memory-inherit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
@@ -253,7 +257,14 @@ h2 { font-size: 20px; line-height: 1.2; }
 .collection-row-copy { overflow-wrap: anywhere; }
 .collection-row-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .collection-row-meta { font-size: 11px; }
+.mod-update-available { display: flex; align-items: center; gap: 5px; margin: 5px 0 0; color: #4ade80; font-size: 12px; }
+.mod-update-available svg { width: 15px; height: 15px; }
+.mod-update-preference { display: flex; align-items: center; gap: 5px; width: fit-content; margin-top: 5px; font-size: 12px; }
+.mod-update-preference input { accent-color: var(--accent); }
 .collection-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.rollback-mod svg { display: block; width: 17px; height: 17px; }
+.mod-rollback select { width: 100%; margin: 12px 0; }
+.mod-rollback p { margin: 8px 0; overflow-wrap: anywhere; }
 .mod-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; color: var(--muted); font-size: 12px; cursor: pointer; }
 .mod-toggle span { min-width: 4ch; white-space: nowrap; }
 .mod-toggle input {

@@ -204,7 +204,7 @@ pub(crate) fn regular_file(path: &Path) -> Result<bool> {
 }
 
 #[cfg(not(windows))]
-fn rename_mod(source: &Path, target: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_mod(source: &Path, target: &Path) -> std::io::Result<()> {
     let mut path = tempfile::TempPath::try_from_path(source)?;
     // A failed move must never delete the source mod.
     path.disable_cleanup(true);
@@ -219,7 +219,7 @@ fn rename_mod(source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(windows)]
-fn rename_mod(source: &Path, target: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_mod(source: &Path, target: &Path) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
 
     #[link(name = "kernel32")]

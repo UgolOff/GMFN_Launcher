@@ -3,7 +3,9 @@ use anyhow::Context;
 use gmfn_launcher::accounts::{self, LoginMethod, MinecraftProfile};
 use gmfn_launcher::content::cards::{self, InstalledContent, ProjectCard};
 use gmfn_launcher::content::packs::{self, BrowseQuery};
+use gmfn_launcher::content::updates;
 use gmfn_launcher::content::{self, CurseVersions, DraftItem, Project, Source};
+use gmfn_launcher::launch::LaunchProgress;
 use gmfn_launcher::library::{Library, LibraryState};
 use gmfn_launcher::mods::{self, ContentKind, ModFile};
 use gmfn_launcher::wardrobe::{self, Model, SavedSkin, Wardrobe};
@@ -120,6 +122,40 @@ pub async fn content_install(
     .await
 }
 #[tauri::command]
+pub async fn content_updates(
+    id: Uuid,
+    before_launch: Option<bool>,
+    progress: Channel<LaunchProgress>,
+) -> Reply<updates::Report> {
+    worker(move |lib| {
+        updates::check_with_progress(lib, id, before_launch.unwrap_or_default(), |event| {
+            let _ = progress.send(event);
+        })
+    })
+    .await
+}
+#[tauri::command]
+pub async fn mod_history(id: Uuid, file_name: String) -> Reply<updates::History> {
+    worker(move |lib| updates::history(lib, id, &file_name)).await
+}
+#[tauri::command]
+pub async fn apply_content_versions(
+    app: AppHandle,
+    id: Uuid,
+    items: Vec<updates::Selection>,
+    progress: Channel<LaunchProgress>,
+) -> Reply<()> {
+    super::finish_before_exit(
+        app,
+        worker(move |lib| {
+            updates::apply_with_progress(lib, id, items, |event| {
+                let _ = progress.send(event);
+            })
+        }),
+    )
+    .await
+}
+#[tauri::command]
 pub async fn content_files(id: Uuid, kind: ContentKind) -> Reply<Vec<InstalledContent>> {
     worker(move |lib| cards::list(lib, id, kind)).await
 }
@@ -136,12 +172,21 @@ pub async fn content_install_draft(
     app: AppHandle,
     id: Uuid,
     items: Vec<DraftItem>,
+    progress: Channel<LaunchProgress>,
 ) -> Reply<content::InstallReport> {
     super::finish_before_exit(
         app,
-        worker(move |lib| content::install_draft(lib, id, &items)),
+        worker(move |lib| {
+            content::install_draft_with_progress(lib, id, &items, |event| {
+                let _ = progress.send(event);
+            })
+        }),
     )
     .await
+}
+#[tauri::command]
+pub async fn set_mod_update_excluded(id: Uuid, file_name: String, excluded: bool) -> Reply<()> {
+    worker(move |lib| updates::set_mod_update_excluded(lib, id, &file_name, excluded)).await
 }
 #[tauri::command]
 pub async fn content_toggle(

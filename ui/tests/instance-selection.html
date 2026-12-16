@@ -20,6 +20,8 @@
   const firstSave = Promise.withResolvers(), secondSave = Promise.withResolvers(), failedSave = Promise.withResolvers();
   const saves = [firstSave, secondSave, failedSave];
   const launches = [];
+  const applied = [];
+  const download = Promise.withResolvers();
   const firstLaunch = Promise.withResolvers(), failedLaunch = Promise.withResolvers();
   const channels = [];
   const memorySave = Promise.withResolvers(), rejectedMemory = Promise.withResolvers();
@@ -39,16 +41,36 @@
       case 'startup_pack_link': return null;
       case 'instance_banner': return new ArrayBuffer(0);
       case 'content_files': return [];
+      case 'content_updates':
+        if (launches.length) throw Error('Сеть недоступна');
+        args.progress.onmessage({stage:'Проверка обновлений модов', completed:1, total:2});
+        check(!find('#launch-progress').hidden && find('#launch-progress').value === 50, 'Нет прогресса проверки');
+        return {warnings: [], unknown: 0, updates: ['mod','resourcepack','shader'].map(kind => ({
+          rollback: kind === 'mod',
+          current: {kind, fileName: `${kind}.zip`, source:'modrinth', label:'1'}, target:{id:`${kind}-2`,label:'2'},
+        }))};
+      case 'apply_content_versions':
+        applied.push(args.items.map(item => item.version));
+        args.progress.onmessage({stage:'Загрузка дополнений', completed:1, total:2, file:{name:'resourcepack.zip',completed:100,total:100}});
+        args.progress.onmessage({stage:'Загрузка дополнений', completed:1, total:2, file:{name:'shader.zip',completed:42,total:100}});
+        return download.promise;
       case 'select_instance':
         await saves.shift().promise;
         state = { ...state, selectedInstance: args.id };
         return state;
       case 'set_settings':
         await memorySaves.shift().promise;
-        state = { ...state, settings: { ...args } }; return state;
+        state = { ...state, settings: { ...state.settings, ...args } }; return state;
+      case 'set_instance_sort':
+        state = { ...state, settings: { ...state.settings, instanceSort: args.instanceSort } }; return state;
       case 'launch_instance':
         launches.push(args.id); heaps.push(state.settings.defaultMemoryMib);
         channels.push(args.progress);
+        if (launches.length > 2) return {
+          warnings: ['Iris (iris) требует sodium (0.6.13).'], unknown: 0,
+          updates: [{rollback:true, current:{kind:'mod',fileName:'renamed.jar',source:'modrinth',label:'0.6.14'},
+            target:{id:'sodium-compatible',label:'0.6.13'}}],
+        };
         return launches.length === 1 ? firstLaunch.promise : failedLaunch.promise;
       case 'catalog': return args.cached ? { versions: ['1.21.11', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })), refreshDue:true } : refreshed.promise;
       case 'add_instance': addedVersion = args.versionId; return state;
@@ -83,6 +105,7 @@
     const progress = find('#launch-progress');
     check(progress.hidden, 'Шкала видна до запуска');
     const [a, b] = root.querySelectorAll('.instance-card');
+    check(!find('.instance-menu button:not(:has(svg))'), 'Нет иконки пункта меню');
     const caption = a.querySelector('.card-detail').firstChild;
     b.click();
     check(find('#instance-title').textContent === '26.4', 'Карточка ждёт записи на диск');
@@ -94,6 +117,18 @@
     find('#launch-button').click();
     check(!launches.length, 'Запуск до подтверждения выбора');
     secondSave.resolve(); await tick();
+    const updates = find('.addon-updates');
+    check(updates?.closest('.launch-status') && !find('dialog.addon-updates') && updates.textContent.includes('Откат') && !launches.length && updates.querySelectorAll('.addon-list input:checked').length === 3, 'Нет выбора версий под полосой запуска');
+    updates.querySelector('input').click();
+    check(updates.querySelector('.launch-button').disabled, 'Можно скачать пустой список');
+    updates.querySelector('input').click();
+    updates.querySelector('.addon-list input').click();
+    updates.querySelector('.launch-button').click(); await tick();
+    const bars = root.querySelectorAll('#launch-file-progress progress');
+    check(bars.length === 2 && bars[0].position === 0.42 && bars[1].position === 1, 'Нет прогресса отдельных файлов');
+    download.resolve(); await tick();
+    check(!updates.isConnected && find('#launch-file-progress').hidden, 'Остался список загрузок');
+    check(applied[0].join() === 'resourcepack-2,shader-2', 'Не учтён выбор обновлений');
     check(launches.length === 1 && launches[0] === instances[0].id, 'Запущена другая сборка');
     check(!progress.hidden && progress.position === -1, 'Шкала должна появиться до первого отчёта о загрузке');
     function sendProgress(channel, stage, completed, total) {
@@ -145,17 +180,30 @@
     edit(memory, '3072'); memory.form.requestSubmit();
     find('#open-play').click(); find('#launch-button').click(); await tick();
     check(launches.length === 1, 'Запуск опередил сохранение памяти');
+    const sort = find('#instance-sort');
+    sort.value = 'playtime'; sort.dispatchEvent(new Event('change'));
     memorySave.resolve(); await tick();
+    check(state.settings.instanceSort === 'playtime' && sort.value === 'playtime', 'Сохранение настроек сбросило сортировку');
     check(launches.length === 2 && heaps[1] === 3072 && changes.hidden, 'Запуск прочитал прежний общий лимит');
     check(!state.settings.discordRpc && !discordRpc.checked, 'Отключение Discord не сохранилось');
     sendProgress(1, 'Java', 1, 2);
     failedLaunch.reject('Не удалось скачать Java'); await tick();
     check(progress.hidden && find('#launcher-status').textContent === 'Не удалось скачать Java', 'Шкала осталась видна после ошибки загрузки');
+    const beforeRepair = applied.length;
+    find('#launch-button').click(); await tick();
+    const repair = find('dialog.addon-updates[open]');
+    check(repair?.textContent.includes('Iris (iris) требует sodium') && repair.textContent.includes('0.6.14 → 0.6.13'), 'Нет причины вылета или версий замены');
+    repair.querySelector('footer button').click(); await tick();
+    check(!repair.isConnected && applied.length === beforeRepair, 'Отмена изменила моды');
+    find('#launch-button').click(); await tick();
+    check(applied.length === beforeRepair, 'Замена до подтверждения');
+    find('dialog.addon-updates .launch-button').click(); await tick();
+    check(applied.length === beforeRepair + 1 && applied.at(-1).join() === 'sodium-compatible', 'Неверная версия после подтверждения');
     find('#open-settings').click(); edit(memory, '6144'); memory.form.requestSubmit();
     find('#open-play').click(); find('#launch-button').click(); await tick();
     rejectedMemory.reject('Не записано'); await tick();
     find('#open-settings').click();
-    check(launches.length === 2 && !changes.hidden && memory.value === '6144', 'После ошибки записи пропал черновик или запустилась игра');
+    check(launches.length === 4 && !changes.hidden && memory.value === '6144', 'После ошибки записи пропал черновик или запустилась игра');
 
     find('#open-play').click(); find('#add-version').click();
     const tile = find('.loader-options > #import-pack'), packDialog = find('#pack-dialog'), catalogDialog = find('#catalog-dialog');

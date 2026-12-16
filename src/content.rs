@@ -1,4 +1,5 @@
-use crate::catalog::{Artifact, copy_and_hash, fetch_verified, is_sha1};
+use crate::catalog::{Artifact, DownloadProgress, copy_and_hash, fetch_verified, is_sha1};
+use crate::launch::{FileProgress, LaunchProgress};
 use crate::library::{Instance, Library};
 use crate::loaders::LoaderKind;
 use crate::mods::{ContentKind, content_folder, regular_file};
@@ -20,6 +21,7 @@ pub mod migration;
 pub mod packs;
 pub mod prism;
 pub mod sharing;
+pub mod updates;
 
 use cards::ProjectCard;
 
@@ -275,11 +277,13 @@ impl<'a> Catalog<'a> {
             .context("Версия не содержит подходящего JAR/ZIP")?;
         let mut required = Vec::new();
         let mut optional = Vec::new();
+        let mut conflicts = Vec::new();
         for dependency in version.dependencies {
             let target = (dependency.project_id, dependency.version_id);
             match dependency.dependency_type.as_str() {
                 "required" => required.push(target),
                 "optional" => optional.push(target),
+                "incompatible" => conflicts.push(target),
                 _ => (),
             }
         }
@@ -287,6 +291,7 @@ impl<'a> Catalog<'a> {
             source: Source::Modrinth,
             kind,
             project: details.id,
+            date: version.date_published,
             version: version.id,
             name: file.filename,
             card: details.card,
@@ -298,6 +303,7 @@ impl<'a> Catalog<'a> {
             },
             required,
             optional,
+            conflicts,
         })
     }
 
@@ -321,11 +327,22 @@ impl<'a> Catalog<'a> {
     }
 
     fn curse_files(&self, id: u64, kind: ContentKind, offset: u32) -> Result<CurseFilePage> {
+        self.curse_files_with_timeout(id, kind, offset, std::time::Duration::from_secs(120))
+    }
+
+    fn curse_files_with_timeout(
+        &self,
+        id: u64,
+        kind: ContentKind,
+        offset: u32,
+        timeout: std::time::Duration,
+    ) -> Result<CurseFilePage> {
         const MAX_INDEX: u32 = 10_000; // CurseForge limits index + pageSize.
         ensure!(offset < MAX_INDEX, "Смещение вне диапазона CurseForge");
         let page_size = 50.min(MAX_INDEX - offset);
         let page: CurseFileResponse = json(
             self.curse_filter(self.curse(&format!("mods/{id}/files"))?, kind)?
+                .timeout(timeout)
                 .query(&[("index", offset), ("pageSize", page_size)]),
         )?;
         ensure!(
@@ -428,11 +445,13 @@ impl CurseFile {
             .value;
         let mut required = Vec::new();
         let mut optional = Vec::new();
+        let mut conflicts = Vec::new();
         for dep in self.dependencies {
             let target = (Some(dep.mod_id.to_string()), None);
             match dep.relation_type {
                 3 => required.push(target),
                 2 => optional.push(target),
+                5 => conflicts.push(target),
                 _ => (),
             }
         }
@@ -440,6 +459,7 @@ impl CurseFile {
             source: Source::Curseforge,
             kind,
             project: self.mod_id.to_string(),
+            date: self.file_date,
             version: self.id.to_string(),
             name: self.file_name,
             card,
@@ -451,6 +471,7 @@ impl CurseFile {
             },
             required,
             optional,
+            conflicts,
         })
     }
 }
@@ -483,6 +504,10 @@ fn curse_key(lib: &Library) -> Result<reqwest::header::HeaderValue> {
 #[derive(Deserialize)]
 struct MrVersion {
     id: String,
+    #[serde(default)]
+    date_published: String,
+    #[serde(default)]
+    version_number: String,
     project_id: String,
     version_type: String,
     game_versions: Vec<String>,
@@ -558,6 +583,8 @@ impl CurseProject {
 #[serde(rename_all = "camelCase")]
 struct CurseFile {
     id: u64,
+    #[serde(default)]
+    file_date: String,
     mod_id: u64,
     #[serde(default)]
     display_name: String,
@@ -585,6 +612,7 @@ pub struct CurseDependency {
 
 #[derive(Clone)]
 struct Download {
+    date: String,
     source: Source,
     kind: ContentKind,
     project: String,
@@ -595,15 +623,21 @@ struct Download {
     sha512: Option<String>,
     required: Vec<(Option<String>, Option<String>)>,
     optional: Vec<(Option<String>, Option<String>)>,
+    conflicts: Vec<(Option<String>, Option<String>)>,
 }
 
 impl Download {
     fn installed(&self, sha512: String) -> InstalledFile {
+        self.installed_with_hold(sha512, false)
+    }
+
+    fn installed_with_hold(&self, sha512: String, hold: bool) -> InstalledFile {
         InstalledFile::Pinned {
             name: self.name.clone(),
             version: self.version.clone(),
             sha512,
             card: Some(self.card.clone()),
+            hold,
         }
     }
 }
@@ -728,6 +762,15 @@ pub struct InstallReport {
 }
 
 pub fn install_draft(lib: &Library, id: Uuid, items: &[DraftItem]) -> Result<InstallReport> {
+    install_draft_with_progress(lib, id, items, |_| {})
+}
+
+pub fn install_draft_with_progress(
+    lib: &Library,
+    id: Uuid,
+    items: &[DraftItem],
+    report: impl Fn(LaunchProgress),
+) -> Result<InstallReport> {
     ensure!(!items.is_empty(), "Черновик пуст");
     let state = lib.state()?;
     let instance = state.instance(id)?;
@@ -771,7 +814,8 @@ pub fn install_draft(lib: &Library, id: Uuid, items: &[DraftItem]) -> Result<Ins
         skipped.extend(missing);
         plans.push((catalog, resolved));
     }
-    let installed = install_files(lib, id, plans)?;
+    let files = download_plans(lib, plans, report)?;
+    let installed = publish(lib, id, &files)?;
     Ok(InstallReport { installed, skipped })
 }
 
@@ -946,19 +990,46 @@ fn resolve_with(
     Ok((files, skipped))
 }
 
-fn install_files(
+fn download_plans(
     lib: &Library,
-    id: Uuid,
     plans: Vec<(Catalog<'_>, Vec<Download>)>,
-) -> Result<Vec<String>> {
+    report: impl Fn(LaunchProgress),
+) -> Result<Vec<(Download, PathBuf)>> {
     let mut files = Vec::new();
+    let total = plans.iter().map(|(_, files)| files.len() as u64).sum();
     for (catalog, downloads) in plans {
         for file in downloads {
-            let cache = cache_content(lib, &catalog, &file)?;
+            let completed = files.len() as u64;
+            let size = file.artifact.size;
+            let emit = |bytes, completed| {
+                let mut event = LaunchProgress::new("Загрузка дополнений", completed, total);
+                event.file = Some(FileProgress {
+                    name: file.name.clone(),
+                    completed: bytes,
+                    total: size,
+                });
+                report(event);
+            };
+            emit(0, completed);
+            let mut last = 0;
+            let cache = cache_artifact_with_progress(
+                lib,
+                &catalog.client,
+                &file.artifact,
+                cdn_hosts(catalog.source),
+                |progress| {
+                    let received = progress.received_bytes;
+                    if received < size && received - last >= 256 * 1024 {
+                        last = received;
+                        emit(received, completed);
+                    }
+                },
+            )?;
+            emit(size, completed + 1);
             files.push((file, cache));
         }
     }
-    publish(lib, id, &files)
+    Ok(files)
 }
 
 fn cache_content(lib: &Library, catalog: &Catalog<'_>, file: &Download) -> Result<PathBuf> {
@@ -986,6 +1057,16 @@ fn cache_artifact(
     client: &Client,
     artifact: &Artifact,
     hosts: &[&str],
+) -> Result<PathBuf> {
+    cache_artifact_with_progress(lib, client, artifact, hosts, |_| {})
+}
+
+fn cache_artifact_with_progress(
+    lib: &Library,
+    client: &Client,
+    artifact: &Artifact,
+    hosts: &[&str],
+    progress: impl FnMut(DownloadProgress),
 ) -> Result<PathBuf> {
     ensure!(
         is_sha1(&artifact.sha1) && artifact.size > 0 && artifact.size <= 4 * 1024 * 1024 * 1024,
@@ -1019,7 +1100,7 @@ fn cache_artifact(
             );
             Ok(response)
         },
-        |_| {},
+        progress,
     )?;
     Ok(cache)
 }
@@ -1034,6 +1115,8 @@ enum InstalledFile {
         sha512: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         card: Option<ProjectCard>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hold: bool,
     },
 }
 
@@ -1060,12 +1143,22 @@ fn content_key(source: Source, kind: ContentKind, project: &str) -> String {
 }
 
 fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec<String>> {
+    publish_changes(lib, id, files, &HashMap::new())
+}
+
+fn publish_changes(
+    lib: &Library,
+    id: Uuid,
+    files: &[(Download, PathBuf)],
+    changes: &HashMap<String, updates::Current>,
+) -> Result<Vec<String>> {
     let (instance, _lock) = lib.lock_instance(id)?;
     let index = instance.join("content.json");
     let mut installed = read_index(&instance)?;
     let mut staged = Vec::new();
     let mut targets = HashMap::<PathBuf, (&str, u64, String)>::new();
     let mut names = Vec::new();
+    let mut originals = Vec::new();
     for (file, cache) in files {
         ensure!(
             file.kind.status(&file.name) == Some(true),
@@ -1073,8 +1166,24 @@ fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec
         );
         let folder = content_folder(lib, id, file.kind, true)?.context("Нет папки дополнений")?;
         let key = content_key(file.source, file.kind, &file.project);
+        let change = changes.get(&key);
+        let mut disabled = false;
+        if let Some(old) = change {
+            disabled = !file
+                .kind
+                .status(&old.file_name)
+                .context("Некорректное имя дополнения")?;
+            let path = folder.join(&old.file_name);
+            ensure!(
+                sharing::fingerprint(&path, io::sink(), sharing::MAX_FILE)?.1 == old.sha512,
+                "{} изменён после проверки. Повторите поиск обновлений",
+                old.file_name
+            );
+            originals.push(path);
+        }
         if let Some(old) = installed.get(&key).map(InstalledFile::name)
             && old != file.name
+            && change.is_none_or(|c| !old.eq_ignore_ascii_case(c.base_name()))
         {
             ensure!(
                 file.kind.status(old) == Some(true),
@@ -1086,12 +1195,26 @@ fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec
                 "Сначала удалите предыдущую версию: {old}"
             );
         }
+        let active = folder.join(&file.name);
+        let inactive = folder.join(format!("{}.disabled", file.name));
+        let (target, other) = if disabled {
+            (inactive, active)
+        } else {
+            (active, inactive)
+        };
         ensure!(
-            !regular_file(&folder.join(format!("{}.disabled", file.name)))?,
-            "{} уже скачан и отключён. Включите его в списке сборки",
+            !regular_file(&other)?,
+            "В сборке уже есть другая копия {}",
             file.name
         );
-        let target = folder.join(&file.name);
+        if change.is_some() {
+            ensure!(
+                !targets.contains_key(&target)
+                    && (!regular_file(&target)? || originals.last() == Some(&target)),
+                "Файл {} уже существует",
+                file.name
+            );
+        }
         let sha512 = if let Some((hash, size, digest)) = targets.get(&target) {
             ensure!(
                 file.artifact.sha1.eq_ignore_ascii_case(hash) && file.artifact.size == *size,
@@ -1100,7 +1223,7 @@ fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec
             );
             digest.clone()
         } else {
-            let digest = if regular_file(&target)? {
+            let digest = if change.is_none() && regular_file(&target)? {
                 sharing::verified_copy(&target, io::sink(), &file.artifact)
                     .with_context(|| format!("В сборке уже есть другой файл {}", file.name))?
             } else {
@@ -1125,10 +1248,28 @@ fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec
             "SHA-512 файла {} не совпадает с каталогом",
             file.name
         );
-        installed.insert(key, file.installed(sha512));
+        let hold =
+            file.kind == ContentKind::Mod && change.is_some_and(|old| old.is_downgrade(&file.date));
+        installed.insert(key, file.installed_with_hold(sha512, hold));
     }
+    ensure!(
+        originals.len() == changes.len(),
+        "Список обновлений изменился"
+    );
+    // Keep old files outside the game until both the downloads and the index are committed.
+    let backup = (!originals.is_empty())
+        .then(|| tempfile::tempdir_in(&instance))
+        .transpose()?;
+    let mut moved = Vec::new();
     let mut created = Vec::new();
     let commit = (|| -> Result<()> {
+        if let Some(dir) = &backup {
+            for (i, path) in originals.into_iter().enumerate() {
+                let saved = dir.path().join(i.to_string());
+                fs::rename(&path, &saved)?;
+                moved.push((saved, path));
+            }
+        }
         for (tmp, target) in staged {
             tmp.persist_noclobber(&target)?;
             created.push(target);
@@ -1138,8 +1279,16 @@ fn publish(lib: &Library, id: Uuid, files: &[(Download, PathBuf)]) -> Result<Vec
         })
     })();
     if let Err(e) = commit {
+        let backup = backup.map(tempfile::TempDir::keep);
         for path in created {
             fs::remove_file(path)?;
+        }
+        for (saved, path) in moved {
+            crate::mods::rename_mod(&saved, &path)
+                .with_context(|| format!("Исходный файл сохранён в {}", saved.display()))?;
+        }
+        if let Some(dir) = backup {
+            fs::remove_dir(dir)?;
         }
         return Err(e);
     }
@@ -1157,7 +1306,7 @@ mod tests {
     use serde_json::json;
     use sha1::{Digest, Sha1};
 
-    fn instance(lib: &Library) -> Result<Uuid> {
+    pub(super) fn instance(lib: &Library) -> Result<Uuid> {
         named_instance(lib, "Основная")
     }
 
@@ -1248,7 +1397,10 @@ mod tests {
             listed[1]["project"],
             json!({"source":"modrinth", "id":"old"})
         );
-        assert_eq!(listed[2], json!({"fileName":"local.jar", "enabled":true}));
+        assert_eq!(
+            listed[2],
+            json!({"fileName":"local.jar", "enabled":true, "skipUpdates":false})
+        );
         assert_eq!(
             listed[3]["project"],
             json!({"source":"curseforge", "id":"42"})
@@ -1341,6 +1493,7 @@ mod tests {
         let item = |name: &str| {
             (
                 Download {
+                    date: String::new(),
                     source: Source::Modrinth,
                     kind: ContentKind::Mod,
                     project: name.into(),
@@ -1355,6 +1508,7 @@ mod tests {
                     },
                     required: vec![],
                     optional: vec![],
+                    conflicts: vec![],
                 },
                 cache.clone(),
             )

@@ -1,6 +1,6 @@
 use super::{
     Catalog, CurseData, CurseProject, InstalledFile, MODRINTH, MrProject, Source, content_key,
-    read_index,
+    read_index, sharing, updates::mod_update_excluded,
 };
 use crate::library::Library;
 use crate::mods::{self, ContentKind, DISABLED_SUFFIX, ModFile};
@@ -8,7 +8,7 @@ use crate::remote::{identifier, json};
 use anyhow::{Context, Result, ensure};
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::{collections::HashMap, io};
 use uuid::Uuid;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -31,6 +31,8 @@ struct CatalogProject {
 pub struct InstalledContent {
     #[serde(flatten)]
     file: ModFile,
+    #[serde(rename = "skipUpdates")]
+    skip_updates: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     project: Option<CatalogProject>,
 }
@@ -44,6 +46,9 @@ pub fn list(lib: &Library, id: Uuid, kind: ContentKind) -> Result<Vec<InstalledC
     let folder = game.parent().context("Нет папки сборки")?;
     // A missing or unreadable index must not hide files the player can toggle or remove.
     let index = read_index(folder).unwrap_or_default();
+    let state = lib.state()?;
+    let instance = state.instance(id)?;
+    let mut held_files = HashMap::new();
     let mut projects = HashMap::<_, CatalogProject>::new();
     for source in [Source::Modrinth, Source::Curseforge] {
         let prefix = content_key(source, kind, "");
@@ -56,6 +61,12 @@ pub fn list(lib: &Library, id: Uuid, kind: ContentKind) -> Result<Vec<InstalledC
                 InstalledFile::Pinned { card, .. } => card.clone(),
             };
             let name = file.name();
+            if let InstalledFile::Pinned {
+                hold: true, sha512, ..
+            } = file
+            {
+                held_files.insert(name, sha512);
+            }
             if projects
                 .get(name)
                 .is_none_or(|old| old.card.is_none() && card.is_some())
@@ -79,7 +90,22 @@ pub fn list(lib: &Library, id: Uuid, kind: ContentKind) -> Result<Vec<InstalledC
                 .strip_suffix(DISABLED_SUFFIX)
                 .unwrap_or(&file.file_name);
             let project = projects.get(name).cloned();
-            InstalledContent { file, project }
+            let skip_updates = kind == ContentKind::Mod
+                && (!instance.mod_update_exclusions.is_empty() || held_files.contains_key(name))
+                && sharing::fingerprint(
+                    &game.join("mods").join(&file.file_name),
+                    io::sink(),
+                    sharing::MAX_FILE,
+                )
+                .is_ok_and(|(_, digest)| {
+                    let held = held_files.get(name).is_some_and(|hash| **hash == digest);
+                    mod_update_excluded(instance, name, &digest, held)
+                });
+            InstalledContent {
+                file,
+                project,
+                skip_updates,
+            }
         })
         .collect())
 }

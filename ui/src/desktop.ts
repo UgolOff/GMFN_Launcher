@@ -10,12 +10,14 @@ import { mountDesktopLayout, type Profile } from './profiles';
 import { renderVersionActivity, showDuration, type VersionActivity } from './launcher-demo/statistics';
 import { mountBuildEditor } from './launcher-demo/build-editor';
 import { connectEditor } from './builder/desktop-editor';
+import { checkAddons, downloadRows, type Progress, type Report } from './builder/content-updates';
+import { createElement, ArrowRightLeft, FolderOpen, GalleryThumbnails, Image, ImageOff, PackageSearch, Pencil, Pin, PinOff, RefreshCw, Settings, Share2, Trash2, Undo2, UserRoundMinus } from 'lucide';
 
 type Filters = { snapshots: boolean; betas: boolean; alphas: boolean };
 type InstanceSort = 'name' | 'lastLaunched' | 'playtime';
 type RenamePolicy = 'ask' | 'always' | 'never';
 type BannerKind = 'hero' | 'thumbnail';
-type LibraryInstance = PlayInstance & { memoryMib: number | null };
+type LibraryInstance = PlayInstance & { memoryMib: number | null; skipModUpdateCheck?: boolean };
 type LibraryState = Omit<PlayState, 'instances'> & {
   accounts: Profile[];
   playActivity?: Record<string, { versionId: string; launches: number; lastLaunch: number; durationMs: number }>;
@@ -33,7 +35,6 @@ type LibraryState = Omit<PlayState, 'instances'> & {
   };
 };
 type Catalog = { versions: { id: string; kind: string }[]; refreshError: string | null; refreshDue?: boolean };
-type Progress = { stage: string; completed: number; total: number };
 type LaunchStatus = { text: string; percent?: number };
 type Migration = { state: LibraryState; instance: LibraryInstance; transferred: number; skipped: { name: string; reason: string }[] };
 
@@ -44,6 +45,8 @@ export async function startDesktop(root: HTMLElement) {
   mountWhatsNew(root);
   const status = root.querySelector<HTMLElement>('#launcher-status')!;
   const launchProgress = root.querySelector<HTMLProgressElement>('#launch-progress')!;
+  const launchFiles = root.querySelector<HTMLElement>('#launch-file-progress')!;
+  const fileProgress = new Map<string, ReturnType<typeof downloadRows>>();
   const catalog = root.querySelector<HTMLDialogElement>('#catalog-dialog')!;
   const catalogForm = catalog.querySelector('form')!;
   const catalogInfo = catalog.querySelector('[role=status]')!;
@@ -79,6 +82,17 @@ export async function startDesktop(root: HTMLElement) {
   const menu = root.querySelector<HTMLElement>('#instance-menu')!;
   const instanceSort = root.querySelector<HTMLSelectElement>('#instance-sort')!;
   const pinButton = menu.querySelector<HTMLButtonElement>('#pin-instance')!;
+  const checkUpdates = menu.querySelector<HTMLButtonElement>('#check-content-updates')!;
+  const menuIcons = {
+    'edit-instance-settings': Settings, 'pin-instance': Pin, 'migrate-instance': ArrowRightLeft,
+    'share-instance': Share2, 'review-mods': PackageSearch, 'check-content-updates': RefreshCw,
+    'open-game-folder': FolderOpen, 'rename-instance': Pencil, 'choose-banner': Image,
+    'reset-banner': ImageOff, 'choose-thumbnail': GalleryThumbnails, 'reset-thumbnail': Undo2,
+    'remove-instance': Trash2, 'remove-account': UserRoundMinus,
+  };
+  for (const [id, icon] of Object.entries(menuIcons)) {
+    root.querySelector(`#${id}`)!.prepend(createElement(icon));
+  }
   const rename = root.querySelector<HTMLDialogElement>('#rename-dialog')!;
   const remove = root.querySelector<HTMLDialogElement>('#remove-instance-dialog')!;
   const removeButton = menu.querySelector<HTMLButtonElement>('#remove-instance')!;
@@ -126,6 +140,8 @@ export async function startDesktop(root: HTMLElement) {
   const editor = mountBuildEditor(root, () => String(state.settings.defaultMemoryMib), (frame, instance) => {
     connectEditor(frame, instance, {
       getMemory: () => state.instances.find(item => item.id === instance.id)?.memoryMib ?? null,
+      getModUpdateCheck: () => !state.instances.find(item => item.id === instance.id)?.skipModUpdateCheck,
+      setModUpdateCheck: enabled => saveSettings('set_mod_update_check', { id: instance.id, enabled }),
       setMemory: memoryMib => saveSettings('set_instance_memory', { id: instance.id, memoryMib }),
       contentChanged: () => refreshModCount(instance.id),
       library: () => state.instances,
@@ -184,6 +200,9 @@ export async function startDesktop(root: HTMLElement) {
     launchProgress.hidden = !id || !running.has(id) || playing.has(id);
     if (message?.percent === undefined) launchProgress.removeAttribute('value');
     else launchProgress.value = message.percent;
+    const files = id && running.has(id) && !playing.has(id) ? fileProgress.get(id)?.list : undefined;
+    launchFiles.hidden = !files;
+    if (launchFiles.firstElementChild !== (files ?? null)) launchFiles.replaceChildren(...(files ? [files] : []));
   }
 
   function showError(error: unknown) { showStatus({ text: String(error) }); }
@@ -338,10 +357,10 @@ export async function startDesktop(root: HTMLElement) {
     menuInstanceId = id;
     const instance = state.instances.find((item) => item.id === id)!;
     menu.querySelector('#instance-menu-title')!.textContent = instance.name;
-    pinButton.textContent = instance.pinned ? 'Открепить сборку' : 'Закрепить сборку';
+    pinButton.replaceChildren(createElement(instance.pinned ? PinOff : Pin), instance.pinned ? 'Открепить сборку' : 'Закрепить сборку');
     resetBannerButton.hidden = !banners.get(id);
     resetThumbnailButton.hidden = !thumbnails.get(id);
-    for (const action of [removeButton, migrateButton]) {
+    for (const action of [removeButton, migrateButton, checkUpdates]) {
       action.disabled = running.has(id);
       action.title = action.disabled ? 'Сначала закройте Minecraft для этой сборки.' : '';
     }
@@ -502,7 +521,6 @@ export async function startDesktop(root: HTMLElement) {
     syncOptions.checked = state.settings.syncGameOptions;
     discordRpc.checked = state.settings.discordRpc;
     windowMode.value = state.settings.fullscreen == null ? 'game' : state.settings.fullscreen ? 'fullscreen' : 'windowed';
-    instanceSort.value = state.settings.instanceSort ?? 'name';
     settings.querySelector<HTMLInputElement>(`input[name="rename-policy"][value="${state.settings.renamePolicy ?? 'ask'}"]`)!.checked = true;
     settings.querySelector('[role=status]')!.textContent = '';
     settingsChanges.hidden = !appearance.dirty();
@@ -538,10 +556,18 @@ export async function startDesktop(root: HTMLElement) {
     running.add(id);
     messages.set(id, { text: 'Подготовка к запуску…' });
     display();
-    const progress = new Channel<Progress>();
-    progress.onmessage = ({ stage, completed, total }) => {
+    const onProgress = ({ stage, completed, total, file }: Progress) => {
       const percent = total ? Math.min(100, Math.floor(100 * completed / total)) : undefined;
       messages.set(id, { text: percent === undefined ? stage : `${stage}: ${percent} %`, percent });
+      if (!file) fileProgress.delete(id);
+      else {
+        let files = fileProgress.get(id);
+        if (!files) {
+          files = downloadRows(document);
+          fileProgress.set(id, files);
+        }
+        files.update(file);
+      }
       if (stage === 'Minecraft запущен' && !playing.has(id)) {
         playing.set(id, performance.now());
         timer ??= window.setInterval(renderDurations, 1000);
@@ -549,14 +575,38 @@ export async function startDesktop(root: HTMLElement) {
       }
       if (selectedId() === id) showLaunchStatus(id);
     };
+    const progress = new Channel(onProgress);
     try {
       await Promise.all([writes, savingSettings]);
-      await invoke('launch_instance', { id, progress });
-      messages.set(id, { text: 'Minecraft закрыт.' });
+      const instance = state.instances.find(item => item.id === id);
+      if (!instance) return;
+      messages.set(id, { text: 'Проверяем обновления дополнений…' });
+      showLaunchStatus(id);
+      const result = await checkAddons(root, instance, onProgress);
+      if (result === 'cancel') { messages.delete(id); return; }
+      if (result === 'updated') modCounts.delete(id);
+      fileProgress.delete(id);
+      messages.set(id, { text: 'Подготовка к запуску…' });
+      showLaunchStatus(id);
+      const repair = await invoke<Report | null>('launch_instance', { id, progress });
+      if (repair) {
+        playing.delete(id);
+        fileProgress.delete(id);
+        messages.set(id, { text: 'Несовместимые версии модов' });
+        display();
+        const choice = await checkAddons(root, instance, undefined, repair);
+        if (choice === 'updated') modCounts.delete(id);
+        messages.set(id, { text: choice === 'updated'
+          ? 'Моды заменены. Запустите Minecraft снова.'
+          : `Моды не изменены. ${repair.warnings.join(' ')}` });
+      } else {
+        messages.set(id, { text: 'Minecraft закрыт.' });
+      }
     } catch (error) {
       messages.set(id, { text: String(error) });
     } finally {
       progress.onmessage = () => {};
+      fileProgress.delete(id);
       running.delete(id);
       stopping.delete(id);
       playing.delete(id);
@@ -799,23 +849,19 @@ export async function startDesktop(root: HTMLElement) {
       syncGameOptions: syncOptions.checked,
       discordRpc: discordRpc.checked,
       fullscreen: windowMode.value === 'game' ? null : windowMode.value === 'fullscreen',
-      instanceSort: instanceSort.value as InstanceSort,
       renamePolicy: selectedRadio('rename-policy', 'ask'),
     }, appearance.save);
     loadSettings();
   });
-  instanceSort.onchange = () => {
+  instanceSort.onchange = async () => {
     if (!state) return;
-    const saved = state.settings;
-    void update('set_settings', {
-      filters: saved.filters,
-      defaultMemoryMib: saved.defaultMemoryMib,
-      syncGameOptions: saved.syncGameOptions,
-      discordRpc: saved.discordRpc,
-      fullscreen: saved.fullscreen ?? null,
-      instanceSort: instanceSort.value as InstanceSort,
-      renamePolicy: saved.renamePolicy ?? 'ask',
-    });
+    const sort = instanceSort.value as InstanceSort;
+    try { await update('set_instance_sort', { instanceSort: sort }); }
+    catch (error) {
+      if (instanceSort.value !== sort) return;
+      instanceSort.value = state.settings.instanceSort ?? 'name';
+      showError(error);
+    }
   };
 
   pickDirectory.onclick = async () => {
@@ -1052,6 +1098,11 @@ export async function startDesktop(root: HTMLElement) {
   }
   onMenuAction('share-instance', ({id}) => { void sharing.share(id); });
   onMenuAction('review-mods', ({id}) => { void sharing.reviewMods(id); });
+  onMenuAction('check-content-updates', instance => {
+    void checkAddons(root, instance).then(result => {
+      if (result === 'updated') return refreshModCount(instance.id);
+    }).catch(showError);
+  });
   onMenuAction('remove-instance', ({ id, name }) => {
     remove.querySelector('#remove-instance-name')!.textContent = name;
     openInstanceDialog(remove, id, () => write(async () => {
@@ -1072,6 +1123,7 @@ export async function startDesktop(root: HTMLElement) {
 
   function openLibrary(next: LibraryState) {
     accept(next);
+    instanceSort.value = next.settings.instanceSort ?? 'name';
     nickname.value = next.localNickname ?? '';
     const selected = next.accounts.find(a => a.id === next.selectedAccount);
     layout.showAccountType(`demo-${selected && selected.kind !== 'microsoft' ? 'local' : 'microsoft'}-panel`);
