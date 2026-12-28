@@ -22,11 +22,10 @@ if (isTauri()) {
   mountToTop(root);
   const form = root.querySelector<HTMLFormElement>('#settings-form')!;
   const changes = form.querySelector<HTMLElement>('#settings-changes')!;
-  const gameFields = Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.memory-value input, #sync-game-options, #discord-rpc, #window-mode, #filters-heading ~ label input, input[name="rename-policy"]'));
+  const gameFields = Array.from(form.querySelectorAll<HTMLInputElement>('.memory-value input, #sync-game-options, #discord-rpc, #check-mod-updates, #minimize-when-idle, input[name="window-mode"], input[name="rename-policy"]'));
   const memoryIndex = gameFields.indexOf(form.querySelector<HTMLInputElement>('#default-memory')!);
-  const isCheckable = (field: HTMLInputElement | HTMLSelectElement): field is HTMLInputElement =>
-    field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio');
-  const fieldValue = (field: HTMLInputElement | HTMLSelectElement) => isCheckable(field) ? String(field.checked) : field.value;
+  const isCheckable = (field: HTMLInputElement) => field.type === 'checkbox' || field.type === 'radio';
+  const fieldValue = (field: HTMLInputElement) => isCheckable(field) ? String(field.checked) : field.value;
   let saved = gameFields.map(fieldValue);
   function dirty() { changes.hidden = !appearance.dirty() && gameFields.every((f, i) => fieldValue(f) === saved[i]); }
   form.addEventListener('input', dirty);
@@ -59,6 +58,9 @@ if (isTauri()) {
   account.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = false;
   account.onsubmit = event => { event.preventDefault(); account.querySelector('[role=status]')!.textContent = 'Изменения не сохраняются в браузере.'; };
   const params = new URLSearchParams(location.search);
+  if (import.meta.env.DEV && params.has('seasonal-preview')) {
+    (await import('./launcher-demo/valley')).mountValley(root);
+  }
   const empty = params.get('empty') === '1';
   let state: PlayState = empty ? { instances: [], selectedInstance: null } : demoLibrary;
   const preview = () => { status.textContent = 'Каталог версий и запуск Minecraft доступны в настольном лаунчере.'; };

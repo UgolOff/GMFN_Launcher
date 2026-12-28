@@ -1,3 +1,5 @@
+@import './src/scrollbar.css';
+
 :root {
   color-scheme: dark;
   font: 14px/1.45 "Segoe UI", system-ui, sans-serif;

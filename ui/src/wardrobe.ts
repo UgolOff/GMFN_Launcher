@@ -41,6 +41,7 @@ const status = document.querySelector<HTMLElement>('#wardrobe-status')!;
 const previewStatus = document.querySelector<HTMLElement>('#preview-status')!;
 const applySkin = document.querySelector<HTMLButtonElement>('#apply-skin')!;
 const applyCape = document.querySelector<HTMLButtonElement>('#apply-cape')!;
+const refreshAppearance = document.querySelector<HTMLButtonElement>('#refresh-appearance')!;
 const cache = new Map<string, Promise<HTMLImageElement>>();
 let wardrobe: Wardrobe = { account: null, skins: [] };
 let appearance: Appearance | undefined;
@@ -133,6 +134,7 @@ function controls() {
   const online = wardrobe.account?.kind === 'microsoft';
   applySkin.disabled = busy || !online || selected === 'current';
   capes.disabled = applyCape.disabled = busy || !wardrobe.account || !appearance?.capes.length;
+  refreshAppearance.disabled = busy || !!profileRefresh || wardrobe.account?.kind !== 'microsoft';
   currentSkin.disabled = fallbackSkin.disabled = busy;
   currentSkin.setAttribute('aria-pressed', String(!currentSkin.hidden && selected === currentSkin.value));
   fallbackSkin.setAttribute('aria-pressed', String(!selected));
@@ -218,7 +220,7 @@ async function loadAppearance(previewCape?: string) {
   if (account?.kind !== 'microsoft') return;
   const request = ++appearanceRequest;
   const checkedAt = Date.now();
-  const profile = await run<Appearance>('minecraft_appearance', { id: accountId });
+  const profile = await run<Appearance>('minecraft_appearance', { id: account.id });
   if (request !== appearanceRequest) return;
   appearance = profile;
   capes.replaceChildren(new Option('Без плаща', ''), ...profile.capes.map(c => new Option(c.alias ?? c.id, c.id, false, c.state === 'ACTIVE')));
@@ -315,9 +317,26 @@ function readError(error: unknown) {
   ++appearanceRequest;
   wardrobe.account = null; appearance = undefined; onlineSkin = undefined; render(); status.textContent = String(error);
 }
+let profileRefresh: Promise<void> | undefined;
+function refreshProfile(report = false) {
+  if (busy || profileRefresh) return;
+  profileRefresh = (async () => {
+    await refresh();
+    if (wardrobe.account?.kind !== 'microsoft') return;
+    const activeCape = appearance?.capes.find(cape => cape.state === 'ACTIVE')?.id ?? '';
+    const previewCape = appearance && capes.value !== activeCape ? capes.value : undefined;
+    if (report) status.textContent = 'Обновляем плащи…';
+    await loadAppearance(previewCape);
+    if (report) status.textContent = 'Список плащей обновлён.';
+  })().catch(error => { status.textContent = String(error); }).finally(() => {
+    profileRefresh = undefined;
+    controls();
+  });
+  controls();
+}
+refreshAppearance.onclick = () => refreshProfile(true);
 async function start() {
   try { await refresh(); } catch (error) { readError(error); }
-  window.addEventListener('focus', () => { if (!busy) void refresh().catch(readError); });
   const load = loadAppearance().catch(error => { status.textContent = String(error); });
   const account = wardrobe.account;
   if (desktop && account?.kind === 'microsoft' && !onlineSkin) {
@@ -329,5 +348,6 @@ async function start() {
     }
   }
   await load;
+  window.addEventListener('focus', () => refreshProfile());
 }
 void start();

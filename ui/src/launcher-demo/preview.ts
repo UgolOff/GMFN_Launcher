@@ -4,6 +4,7 @@ import { mountTabs } from '../tabs';
 import { drawHead, loadSkin, mountSkinPreview } from './skin-preview';
 import { mountDemoStatistics } from './statistics';
 import { mountSettingsBanner } from './settings-banner';
+import { ChartNoAxesColumn, createElement, Folder, Gamepad, Maximize, Monitor, Palette, Settings2 } from 'lucide';
 import { mountDemoWardrobe, type DemoAccount } from './wardrobe';
 import markup from './preview.html?raw';
 import './preview.css';
@@ -48,6 +49,19 @@ function groupSettings(panel: HTMLElement, fragment: DocumentFragment) {
   form.setAttribute('aria-labelledby', 'demo-settings-title');
   form.querySelector('.panel-cards')!.replaceWith(groups);
   form.before(fragment.querySelector('.demo-settings-search')!, fragment.querySelector('.demo-settings-nav')!);
+
+  const nav = panel.querySelector('.demo-settings-nav')!;
+  for (const [index, icon] of [Gamepad, Palette, Folder, ChartNoAxesColumn].entries()) {
+    const svg = createElement(icon);
+    svg.setAttribute('aria-hidden', 'true');
+    nav.children[index].prepend(svg);
+  }
+  const windowChoices = form.querySelectorAll('.window-mode-choices span');
+  for (const [index, icon] of [Settings2, Monitor, Maximize].entries()) {
+    const svg = createElement(icon);
+    svg.setAttribute('aria-hidden', 'true');
+    windowChoices[index].prepend(svg);
+  }
 
   const data = fragment.querySelector('[aria-labelledby="demo-data-settings"]')!;
   data.append(panel.querySelector('#directory-form')!);
@@ -119,7 +133,7 @@ export function mountLauncherLayout(root: HTMLElement, onAccountTabChange?: (pan
   const accountsPanel = root.querySelector<HTMLElement>('#accounts-panel')!;
   const settingsBanner = fragment.querySelector<HTMLElement>('.demo-settings-banner')!;
   settingsPanel.querySelector('.section-hero')!.replaceWith(settingsBanner);
-  mountSettingsBanner(settingsBanner, settingsPanel);
+  mountSettingsBanner(settingsBanner);
   groupSettings(settingsPanel, fragment);
   mountMemoryScale(settingsPanel, fragment.querySelector<HTMLElement>('.demo-memory-scale')!);
   mountSettingsSearch(settingsPanel);

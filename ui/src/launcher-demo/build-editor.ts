@@ -42,6 +42,8 @@ export function mountBuildEditor(root: HTMLElement, getDefaultMemory: () => stri
 
     page.style.setProperty('--launcher-accent', theme.getPropertyValue('--accent'));
     page.style.setProperty('--launcher-on-accent', theme.getPropertyValue('--on-accent'));
+    page.style.setProperty('--launcher-outline', theme.getPropertyValue('--surface-outline'));
+    page.style.setProperty('--launcher-active-outline', theme.getPropertyValue('--active-outline'));
     page.dataset.layout = layout.value;
     active.contentWindow!.dispatchEvent(new Event('gmfn-memory-change'));
   }

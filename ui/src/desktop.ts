@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
-import { mountPlayScreen, versionLabel, type PlayInstance, type PlayState } from './play-screen';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { loaderNames, mountPlayScreen, versionLabel, type PlayInstance, type PlayState } from './play-screen';
 import { mountTabs } from './tabs';
 import { mountSharing } from './sharing';
 import { mountAppearance } from './appearance';
@@ -30,6 +31,8 @@ type LibraryState = Omit<PlayState, 'instances'> & {
     syncGameOptions: boolean;
     fullscreen: boolean | null;
     discordRpc: boolean;
+    checkModUpdates: boolean;
+    minimizeWhenIdle: boolean;
     instanceSort?: InstanceSort;
     renamePolicy?: RenamePolicy;
   };
@@ -78,7 +81,8 @@ export async function startDesktop(root: HTMLElement) {
   const directoryForm = root.querySelector<HTMLFormElement>('#directory-form')!;
   const directory = directoryForm.querySelector<HTMLInputElement>('#data-directory')!;
   const pickDirectory = directoryForm.querySelector<HTMLButtonElement>('#pick-directory')!;
-  const windowMode = settings.querySelector<HTMLSelectElement>('#window-mode')!;
+  const checkModUpdates = settings.querySelector<HTMLInputElement>('#check-mod-updates')!;
+  const minimizeWhenIdle = settings.querySelector<HTMLInputElement>('#minimize-when-idle')!;
   const menu = root.querySelector<HTMLElement>('#instance-menu')!;
   const instanceSort = root.querySelector<HTMLSelectElement>('#instance-sort')!;
   const pinButton = menu.querySelector<HTMLButtonElement>('#pin-instance')!;
@@ -95,10 +99,12 @@ export async function startDesktop(root: HTMLElement) {
   }
   const rename = root.querySelector<HTMLDialogElement>('#rename-dialog')!;
   const remove = root.querySelector<HTMLDialogElement>('#remove-instance-dialog')!;
+  const stopDialog = root.querySelector<HTMLDialogElement>('#stop-dialog')!;
   const removeButton = menu.querySelector<HTMLButtonElement>('#remove-instance')!;
   const migrateButton = menu.querySelector<HTMLButtonElement>('#migrate-instance')!;
   const search = catalog.querySelector<HTMLInputElement>('#version-search')!;
-  const list = catalog.querySelector<HTMLSelectElement>('#versions')!;
+  const list = catalog.querySelector<HTMLElement>('#versions')!;
+  const emptyList = catalog.querySelector<HTMLElement>('#versions-empty')!;
   const addToLibrary = catalog.querySelector<HTMLButtonElement>('[type=submit]')!;
   const name = catalog.querySelector<HTMLInputElement>('#build-name')!;
   const nickname = account.querySelector<HTMLInputElement>('#nickname')!;
@@ -115,12 +121,19 @@ export async function startDesktop(root: HTMLElement) {
   const resetThumbnailButton = menu.querySelector<HTMLButtonElement>('#reset-thumbnail')!;
   const bannerFile = root.querySelector<HTMLInputElement>('#banner-file')!;
   const addButton = root.querySelector<HTMLButtonElement>('#add-version')!;
-  const filterNames = ['snapshots', 'betas', 'alphas'] as const;
+  const filterNames = { snapshot: 'snapshots', old_beta: 'betas', old_alpha: 'alphas' } as const;
+  const versionFilters = Object.entries(filterNames).map(([kind, key]) => ({
+    kind, key, input: catalog.querySelector<HTMLInputElement>(`#${key}`)!,
+  }));
   const kindNames: Record<string, string> = { release: 'релиз', snapshot: 'снапшот', old_beta: 'бета', old_alpha: 'альфа' };
 
   let state: LibraryState;
   let pendingSelection: { id: string; saved: Promise<LibraryState> } | undefined;
   let versions: Catalog['versions'] = [];
+  let visibleVersions: Catalog['versions'] = [];
+  let selectedVersion = '';
+  let catalogLoaded = false;
+  let pendingFilters: Filters | undefined;
   let catalogRequest = 0;
   let migrationSource: LibraryInstance | undefined;
   let pendingLaunch: string | null = null;
@@ -135,12 +148,14 @@ export async function startDesktop(root: HTMLElement) {
   const stopping = new Set<string>();
   const modCounts = new Map<string, number | null>();
   let timer: number | undefined;
+  let idleTimer: number | undefined;
+  let webviewBackground = false;
   const launchButton = root.querySelector<HTMLButtonElement>('#launch-button')!;
   const playIcon = launchButton.querySelector('path')!.getAttribute('d')!;
   const editor = mountBuildEditor(root, () => String(state.settings.defaultMemoryMib), (frame, instance) => {
     connectEditor(frame, instance, {
       getMemory: () => state.instances.find(item => item.id === instance.id)?.memoryMib ?? null,
-      getModUpdateCheck: () => !state.instances.find(item => item.id === instance.id)?.skipModUpdateCheck,
+      getModUpdateCheck: () => checksModUpdates(state.instances.find(item => item.id === instance.id)),
       setModUpdateCheck: enabled => saveSettings('set_mod_update_check', { id: instance.id, enabled }),
       setMemory: memoryMib => saveSettings('set_instance_memory', { id: instance.id, memoryMib }),
       contentChanged: () => refreshModCount(instance.id),
@@ -210,6 +225,7 @@ export async function startDesktop(root: HTMLElement) {
   function selectedId() { return pendingSelection?.id ?? state.selectedInstance; }
 
   function renderDurations() {
+    if (document.hidden) return;
     const records = state.playActivity ?? {};
     const elapsed = (id: string) => playing.has(id) ? performance.now() - playing.get(id)! : 0;
     const duration = (id: string) => (records[id]?.durationMs ?? 0) + elapsed(id);
@@ -294,7 +310,9 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function accept(next: LibraryState) {
+    const backgroundChanged = state?.settings.minimizeWhenIdle !== next.settings.minimizeWhenIdle;
     state = next;
+    if (backgroundChanged) scheduleBackgroundMode(document.hasFocus());
     layout.render(next.accounts, next.selectedAccount);
     const versions = new Map<string, VersionActivity>(next.instances.map(item => [item.versionId, { count: 0 }]));
     for (const record of Object.values(next.playActivity ?? {})) {
@@ -387,32 +405,112 @@ export async function startDesktop(root: HTMLElement) {
     return catalog.querySelector<HTMLInputElement>('[name=loader]:checked')!.value;
   }
 
+  const loaderVersions = new Map<string, Promise<Set<string>>>();
+  const supportedVersions = new Map<string, Set<string>>();
+  let catalogMessage = '';
+  let loaderMessage = '';
+  function showCatalogMessage() {
+    catalogInfo.textContent = loaderMessage || catalogMessage;
+  }
+
+  function loadLoaderVersions() {
+    const loader = chosenLoader();
+    loaderMessage = '';
+    showCatalogMessage();
+    filterVersions(true);
+    if (loader === 'vanilla' || supportedVersions.has(loader)) return;
+    const request = catalogRequest;
+    loaderMessage = `Проверяем совместимость с ${loaderNames[loader as keyof typeof loaderNames]}…`;
+    showCatalogMessage();
+    let reading = loaderVersions.get(loader);
+    if (!reading) {
+      reading = invoke<string[]>('loader_game_versions', { loader }).then(ids => {
+        const supported = new Set(ids);
+        supportedVersions.set(loader, supported);
+        return supported;
+      }).finally(() => loaderVersions.delete(loader));
+      loaderVersions.set(loader, reading);
+    }
+    const current = () => catalog.open && request === catalogRequest && chosenLoader() === loader;
+    void reading.then(() => {
+      if (!current()) return;
+      loaderMessage = '';
+      showCatalogMessage();
+      filterVersions(true);
+    }, () => {
+      if (!current()) return;
+      loaderMessage = 'Не удалось получить версии загрузчика. Выберите его ещё раз, чтобы повторить.';
+      showCatalogMessage();
+    });
+  }
+
   function updateCatalogSubmit() {
-    const sameTarget = migrationSource?.versionId === list.value
+    const sameTarget = migrationSource?.versionId === selectedVersion
       && (migrationSource.loader?.kind ?? 'vanilla') === chosenLoader();
-    addToLibrary.disabled = !list.value || sameTarget;
+    addToLibrary.disabled = !selectedVersion || sameTarget;
+  }
+
+  function selectVersion(index: number) {
+    const previous = list.querySelector('[aria-selected=true]');
+    previous?.setAttribute('aria-selected', 'false');
+    const option = list.children.item(index);
+    selectedVersion = visibleVersions[index]?.id ?? '';
+    name.placeholder = migrationSource?.name ?? selectedVersion;
+    if (option) {
+      option.setAttribute('aria-selected', 'true');
+      list.setAttribute('aria-activedescendant', option.id);
+      if (catalog.open) {
+        const row = option.getBoundingClientRect();
+        const viewport = list.getBoundingClientRect();
+        if (row.top < viewport.top) list.scrollTop += row.top - viewport.top - 5;
+        if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom + 5;
+      }
+    } else {
+      list.removeAttribute('aria-activedescendant');
+    }
+    updateCatalogSubmit();
   }
 
   function filterVersions(keepSelection = false) {
     const query = search.value.trim().toLowerCase();
-    const previous = list.value;
-    const found = versions.filter(({ id }) => id.toLowerCase().includes(query));
-    list.replaceChildren(...found.map(({ id, kind }) => new Option(kind ? `${id} · ${kindNames[kind] ?? kind}` : id, id)));
-    const previousMatch = found.find(({ id }) => id === previous);
+    const hiddenKinds = new Set(versionFilters.filter(({ input }) => !input.checked).map(({ kind }) => kind));
+    const loader = chosenLoader();
+    const supported = supportedVersions.get(loader);
+    const found = visibleVersions = versions.filter(({ id, kind }) =>
+      (loader === 'vanilla' || supported?.has(id))
+      && (!hiddenKinds.has(kind) || id === migrationSource?.versionId) && id.toLowerCase().includes(query));
+    list.replaceChildren(...found.map(({ id, kind }, index) => {
+      const option = document.createElement('div');
+      option.id = `catalog-version-${index}`;
+      option.dataset.index = String(index);
+      option.dataset.kind = kind;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const title = document.createElement('strong');
+      title.textContent = id;
+      const badge = document.createElement('small');
+      badge.textContent = kindNames[kind] ?? kind;
+      option.append(title, badge);
+      return option;
+    }));
+    emptyList.hidden = !!found.length || !catalogLoaded || (loader !== 'vanilla' && !supported);
+    list.hidden = !found.length;
+    const previousMatch = found.find(({ id }) => id === selectedVersion);
     const exact = found.find(({ id }) => id.toLowerCase() === query);
     const sourceVersion = found.find(({ id }) => id === migrationSource?.versionId);
     const selected = (keepSelection && previousMatch) || exact || previousMatch || sourceVersion || found[0];
-    list.value = selected?.id ?? '';
-    updateCatalogSubmit();
+    selectVersion(found.indexOf(selected));
   }
 
   async function openCatalog(preferredVersion = '', loader?: PlayInstance['loader'], source?: LibraryInstance) {
     const request = ++catalogRequest;
     migrationSource = source;
     versions = source ? [{ id: source.versionId, kind: '' }] : [];
+    selectedVersion = '';
+    catalogLoaded = false;
+    loadCatalogFilters();
     search.value = preferredVersion;
     name.value = '';
-    name.placeholder = source?.name ?? '';
     catalog.querySelector('#catalog-title')!.textContent = source ? 'Перенести сборку' : 'Добавить версию';
     catalog.querySelector('#catalog-hint')!.textContent = source
       ? `Создадим копию «${source.name}» с мирами и настройками. Выберите другую версию Minecraft или загрузчик. Моды и их зависимости будут загружены из каталогов.`
@@ -430,30 +528,30 @@ export async function startDesktop(root: HTMLElement) {
     addToLibrary.hidden = false;
     catalog.querySelector<HTMLElement>('[data-name-conflict]')!.hidden = true;
     catalog.querySelector<HTMLInputElement>(`[name=loader][value="${loader?.kind ?? 'vanilla'}"]`)!.checked = true;
-    filterVersions();
-    catalogInfo.textContent = 'Загрузка каталога Mojang…';
+    catalogMessage = 'Загрузка каталога Mojang…';
     catalog.showModal();
+    loadLoaderVersions();
     const current = () => catalog.open && request === catalogRequest;
     function show(result: Catalog, keepSelection = false) {
       if (!current()) return;
+      catalogLoaded = true;
       versions = result.versions;
       if (source && !versions.some(({ id }) => id === source.versionId)) versions = [...versions, { id: source.versionId, kind: '' }];
       filterVersions(keepSelection);
       if (catalogForm.inert) return;
-      catalogInfo.textContent = result.refreshError ? `Сохранённый каталог: ${result.refreshError}` : '';
-      if (preferredVersion && search.value === preferredVersion && list.value !== preferredVersion && !keepSelection) {
-        list.selectedIndex = -1;
-        addToLibrary.disabled = true;
-        catalogInfo.textContent = `Версия ${preferredVersion} недоступна с текущими фильтрами каталога. Выберите другую версию или измените фильтры в настройках.`;
-      }
+      catalogMessage = result.refreshError ? `Сохранённый каталог: ${result.refreshError}` : '';
+      showCatalogMessage();
     }
     try {
       const cached = await invoke<Catalog | null>('catalog', { cached: true });
       if (!current()) return;
       if (cached) show(cached);
-      if (!cached || cached.refreshDue) show(await invoke<Catalog>('catalog'), !!cached && list.selectedIndex >= 0);
+      if (!cached || cached.refreshDue) show(await invoke<Catalog>('catalog'), !!cached && !!selectedVersion);
     } catch (error) {
-      if (current() && !catalogForm.inert) catalogInfo.textContent = String(error);
+      if (current() && !catalogForm.inert) {
+        catalogMessage = String(error);
+        showCatalogMessage();
+      }
     }
   }
 
@@ -515,25 +613,67 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function loadSettings() {
-    for (const key of filterNames) settings.querySelector<HTMLInputElement>(`#${key}`)!.checked = state.settings.filters[key];
     defaultMemory.value = String(state.settings.defaultMemoryMib);
     defaultMemory.dispatchEvent(new Event('input'));
     syncOptions.checked = state.settings.syncGameOptions;
     discordRpc.checked = state.settings.discordRpc;
-    windowMode.value = state.settings.fullscreen == null ? 'game' : state.settings.fullscreen ? 'fullscreen' : 'windowed';
+    checkModUpdates.checked = state.settings.checkModUpdates;
+    minimizeWhenIdle.checked = state.settings.minimizeWhenIdle;
+    settings.querySelector<HTMLInputElement>(`input[name="window-mode"][value="${savedWindowMode()}"]`)!.checked = true;
     settings.querySelector<HTMLInputElement>(`input[name="rename-policy"][value="${state.settings.renamePolicy ?? 'ask'}"]`)!.checked = true;
     settings.querySelector('[role=status]')!.textContent = '';
     settingsChanges.hidden = !appearance.dirty();
   }
+
+  function savedWindowMode() {
+    return state.settings.fullscreen == null ? 'game' : state.settings.fullscreen ? 'fullscreen' : 'windowed';
+  }
+
+  function checksModUpdates(instance?: LibraryInstance) {
+    return instance?.skipModUpdateCheck == null ? state.settings.checkModUpdates : !instance.skipModUpdateCheck;
+  }
+
+  function setWebviewBackground(background: boolean) {
+    if (background === webviewBackground) return;
+    webviewBackground = background;
+    void invoke('set_webview_background', { background }).catch(console.error);
+  }
+
+  function scheduleBackgroundMode(focused: boolean) {
+    window.clearTimeout(idleTimer);
+    if (document.hidden) return;
+    if (focused) {
+      setWebviewBackground(false);
+      return;
+    }
+    idleTimer = window.setTimeout(() => {
+      if (document.hasFocus() || document.hidden) return;
+      setWebviewBackground(true);
+      if (state?.settings.minimizeWhenIdle) void getCurrentWindow().minimize().catch(console.error);
+    }, 60_000);
+  }
+  window.addEventListener('focus', () => scheduleBackgroundMode(true));
+  window.addEventListener('blur', () => scheduleBackgroundMode(false));
+  document.addEventListener('visibilitychange', () => {
+    setWebviewBackground(document.hidden);
+    scheduleBackgroundMode(document.hasFocus());
+    if (document.hidden) {
+      window.clearInterval(timer);
+      timer = undefined;
+    } else if (state) {
+      renderDurations();
+      if (playing.size) timer ??= window.setInterval(renderDurations, 1000);
+    }
+  });
 
   function settingsEdited() {
     if (!state) return;
     const saved = state.settings;
     settingsChanges.hidden = !appearance.dirty() && defaultMemory.valueAsNumber === saved.defaultMemoryMib && syncOptions.checked === saved.syncGameOptions
       && discordRpc.checked === saved.discordRpc
-      && windowMode.value === (saved.fullscreen == null ? 'game' : saved.fullscreen ? 'fullscreen' : 'windowed')
-      && selectedRadio('rename-policy', 'ask') === (saved.renamePolicy ?? 'ask')
-      && filterNames.every(key => settings.querySelector<HTMLInputElement>(`#${key}`)!.checked === !!saved.filters[key]);
+      && checkModUpdates.checked === saved.checkModUpdates && minimizeWhenIdle.checked === saved.minimizeWhenIdle
+      && selectedRadio('window-mode', 'game') === savedWindowMode()
+      && selectedRadio('rename-policy', 'ask') === (saved.renamePolicy ?? 'ask');
   }
   settings.addEventListener('input', settingsEdited);
   settings.addEventListener('change', settingsEdited);
@@ -570,7 +710,7 @@ export async function startDesktop(root: HTMLElement) {
       }
       if (stage === 'Minecraft запущен' && !playing.has(id)) {
         playing.set(id, performance.now());
-        timer ??= window.setInterval(renderDurations, 1000);
+        if (!document.hidden) timer ??= window.setInterval(renderDurations, 1000);
         display(); void reload().catch(showError);
       }
       if (selectedId() === id) showLaunchStatus(id);
@@ -580,11 +720,13 @@ export async function startDesktop(root: HTMLElement) {
       await Promise.all([writes, savingSettings]);
       const instance = state.instances.find(item => item.id === id);
       if (!instance) return;
-      messages.set(id, { text: 'Проверяем обновления дополнений…' });
-      showLaunchStatus(id);
-      const result = await checkAddons(root, instance, onProgress);
-      if (result === 'cancel') { messages.delete(id); return; }
-      if (result === 'updated') modCounts.delete(id);
+      if (checksModUpdates(instance)) {
+        messages.set(id, { text: 'Проверяем обновления дополнений…' });
+        showLaunchStatus(id);
+        const result = await checkAddons(root, instance, onProgress);
+        if (result === 'cancel') { messages.delete(id); return; }
+        if (result === 'updated') modCounts.delete(id);
+      }
       fileProgress.delete(id);
       messages.set(id, { text: 'Подготовка к запуску…' });
       showLaunchStatus(id);
@@ -617,7 +759,7 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function confirmStop(id: string) {
-    const dialog = root.querySelector<HTMLDialogElement>('#stop-dialog')!;
+    const dialog = stopDialog;
     const session = playing.get(id);
     dialog.returnValue = '';
     dialog.onclose = async () => {
@@ -665,8 +807,48 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   search.oninput = () => filterVersions();
-  list.onchange = updateCatalogSubmit;
-  catalog.querySelector('.loader-picker')!.addEventListener('change', updateCatalogSubmit);
+
+  function loadCatalogFilters() {
+    const filters = pendingFilters ?? state.settings.filters;
+    for (const { key, input } of versionFilters) input.checked = !!filters[key];
+  }
+
+  for (const { input } of versionFilters) input.onchange = async () => {
+    filterVersions(true);
+    const filters = Object.fromEntries(versionFilters.map(({ key, input }) => [key, input.checked])) as Filters;
+    pendingFilters = filters;
+    try { await update('set_filters', { filters }); }
+    catch (error) {
+      if (pendingFilters !== filters) return;
+      pendingFilters = undefined;
+      loadCatalogFilters();
+      filterVersions(true);
+      if (catalog.open) catalogInfo.textContent = String(error);
+    } finally {
+      if (pendingFilters === filters) pendingFilters = undefined;
+    }
+  };
+  list.onclick = event => {
+    const option = (event.target as Element).closest<HTMLElement>('[role=option]');
+    if (!option) return;
+    list.focus({ preventScroll: true });
+    selectVersion(Number(option.dataset.index));
+  };
+  list.onkeydown = event => {
+    const index = visibleVersions.findIndex(({ id }) => id === selectedVersion);
+    const last = visibleVersions.length - 1;
+    const next = { ArrowUp: Math.max(0, index - 1), ArrowDown: Math.min(last, index + 1), Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectVersion(next);
+  };
+  const loaderPicker = catalog.querySelector('.loader-picker')!;
+  loaderPicker.addEventListener('change', loadLoaderVersions);
+  loaderPicker.addEventListener('click', event => {
+    if (loaderMessage.startsWith('Не удалось') && (event.target as Element).matches('input[name=loader]:checked')) {
+      loadLoaderVersions();
+    }
+  });
   function nameAction(input: HTMLInputElement, command: string) {
     const form = input.form!;
     const conflict = form.querySelector<HTMLElement>('[data-name-conflict]')!;
@@ -692,7 +874,8 @@ export async function startDesktop(root: HTMLElement) {
   const renameNamed = nameAction(renameName, 'rename_instance');
   onSubmit(catalogForm, async () => {
     const loader = chosenLoader();
-    const args = { versionId: list.value, name: name.value.trim() || null, loader: loader === 'vanilla' ? null : loader };
+    if (addToLibrary.hidden) return false;
+    const args = { versionId: selectedVersion, name: name.value.trim() || null, loader: loader === 'vanilla' ? null : loader };
     if (!migrationSource) {
       catalogInfo.textContent = loader === 'vanilla' ? 'Создаём сборку…' : 'Подбираем совместимый загрузчик…';
       await addNamed(args);
@@ -843,12 +1026,14 @@ export async function startDesktop(root: HTMLElement) {
   setLoginBusy(false);
   cancelLogin.onclick = () => { void invoke('cancel_microsoft_login').catch(error => { loginStatus.textContent = String(error); }); };
   onSubmit(settings, async () => {
+    const windowMode = selectedRadio<'game' | 'windowed' | 'fullscreen'>('window-mode', 'game');
     await saveSettings('set_settings', {
-      filters: Object.fromEntries(filterNames.map((key) => [key, settings.querySelector<HTMLInputElement>(`#${key}`)!.checked])),
       defaultMemoryMib: defaultMemory.valueAsNumber,
       syncGameOptions: syncOptions.checked,
       discordRpc: discordRpc.checked,
-      fullscreen: windowMode.value === 'game' ? null : windowMode.value === 'fullscreen',
+      checkModUpdates: checkModUpdates.checked,
+      minimizeWhenIdle: minimizeWhenIdle.checked,
+      fullscreen: windowMode === 'game' ? null : windowMode === 'fullscreen',
       renamePolicy: selectedRadio('rename-policy', 'ask'),
     }, appearance.save);
     loadSettings();

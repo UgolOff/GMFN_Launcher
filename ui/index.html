@@ -152,21 +152,18 @@
                 aria-label="Общий лимит памяти, МиБ" aria-describedby="memory-description">
               <small>Шаг ползунка — 256 МиБ.</small>
             </section>
-            <section class="panel-card" aria-labelledby="sync-heading">
-              <h3 id="sync-heading">Синхронизация настроек игры</h3>
-              <label class="option sync-option">
-                <span>Переносить весь options.txt между сборками, кроме выбора ресурспаков.</span>
-                <input class="switch" type="checkbox" role="switch" id="sync-game-options" checked>
-              </label>
-            </section>
-            <section class="panel-card" aria-labelledby="window-mode-heading">
+            <section class="panel-card window-mode-card" aria-labelledby="window-mode-heading">
               <h3 id="window-mode-heading">Окно Minecraft</h3>
               <p>Режим при следующем запуске игры.</p>
-              <select class="library-layout" id="window-mode" aria-labelledby="window-mode-heading">
-                <option value="game">Как в настройках Minecraft</option>
-                <option value="windowed">В окне</option>
-                <option value="fullscreen">Во весь экран</option>
-              </select>
+              <div class="window-mode-choices" role="radiogroup" aria-labelledby="window-mode-heading">
+                <label><input type="radio" name="window-mode" value="game" checked><span>Как в игре</span></label>
+                <label><input type="radio" name="window-mode" value="windowed"><span>В окне</span></label>
+                <label><input type="radio" name="window-mode" value="fullscreen"><span>Во весь экран</span></label>
+              </div>
+              <label class="option sync-option">
+                <span>Сохранять настройки Minecraft между сборками, кроме выбора ресурспаков.</span>
+                <input class="switch" type="checkbox" role="switch" id="sync-game-options" checked>
+              </label>
             </section>
             <section class="panel-card" aria-labelledby="discord-heading">
               <h3 id="discord-heading">Discord Rich Presence</h3>
@@ -181,12 +178,14 @@
               <label class="radio-option"><input type="radio" name="rename-policy" value="always"><span>Всегда переименовывать папку</span></label>
               <label class="radio-option"><input type="radio" name="rename-policy" value="never"><span>Никогда не переименовывать папку</span></label>
             </section>
-            <section class="panel-card" aria-labelledby="filters-heading">
-              <h3 id="filters-heading">Каталог версий</h3>
-              <p>Релизы показываются всегда.</p>
-              <label class="option"><span>Снапшоты</span><input type="checkbox" id="snapshots"></label>
-              <label class="option"><span>Бета-версии</span><input type="checkbox" id="betas"></label>
-              <label class="option"><span>Альфа-версии</span><input type="checkbox" id="alphas"></label>
+            <section class="panel-card" aria-labelledby="updates-heading">
+              <h3 id="updates-heading">Обновления модов</h3>
+              <label class="option"><span>Проверять дополнения перед запуском</span><input class="switch" type="checkbox" role="switch" id="check-mod-updates"></label>
+              <p>Значение для новых сборок. В настройках сборки его можно изменить отдельно.</p>
+            </section>
+            <section class="panel-card" aria-labelledby="background-heading">
+              <h3 id="background-heading">Работа в фоне</h3>
+              <label class="option"><span>Сворачивать через минуту в фоне</span><input class="switch" type="checkbox" role="switch" id="minimize-when-idle"></label>
             </section>
             <section class="panel-card appearance-mode-card" aria-labelledby="theme-mode-heading">
               <h3 id="theme-mode-heading">Вид интерфейса</h3>
@@ -245,6 +244,10 @@
                     <small>Листопад, кленовые листья</small>
                   </button>
                 </div>
+                <label class="option seasonal-toggle-option" id="winter-hats-option" hidden>
+                  <span>Шапки Санты · с 1 декабря по 7 января включительно</span>
+                  <input type="checkbox" id="winter-hats" checked>
+                </label>
                 <label class="option seasonal-toggle-option">
                   <span>Анимация частиц (снег, лепестки, светлячки, листья)</span>
                   <input class="switch" type="checkbox" role="switch" id="seasonal-particles" checked>
@@ -311,9 +314,11 @@
                 <div><label class="option"><span>Верхняя панель</span><input id="titlebar-color" type="color" value="#34516e"></label></div>
                 <div><label class="option"><span>Акцент</span><input id="accent-color" type="color" value="#9bbfe7"></label></div>
                 <div>
-                  <label class="option"><span>Обводка окна</span><input id="outline-color" type="color" value="#edf3fa"></label>
-                  <label class="option"><span>Показывать обводку</span><input class="switch" id="show-outline" type="checkbox" role="switch" checked></label>
+                  <label class="option"><span>Обводка окна лаунчера</span><input class="switch" id="show-outline" type="checkbox" role="switch" checked></label>
+                  <label class="option"><span>Цвет обводки окна</span><input id="outline-color" type="color" value="#edf3fa"></label>
+                  <label class="option"><span>Использовать акцентный цвет</span><input class="switch" id="outline-follows-accent" type="checkbox" role="switch"></label>
                 </div>
+                <div><label class="option"><span>Свечение при наведении</span><input class="switch" id="show-hover-glow" type="checkbox" role="switch" checked></label></div>
                 <div>
                   <label class="option"><span>Текст заголовка</span><input id="heading-color" type="color" value="#ffffff"></label>
                 </div>
@@ -392,7 +397,13 @@
             <span class="selection-badge">Minecraft Java Edition</span>
             <h2 id="catalog-title">Добавить версию</h2>
             <p id="catalog-hint">Выберите тип сборки и версию Minecraft.</p>
+            <div class="catalog-name-fields">
+              <label><span>Название сборки <small>(необязательно)</small></span><input id="build-name" maxlength="128"></label>
+              <p role="status"></p>
+              <div data-name-conflict hidden><button class="add-button" type="button" data-numbered-name></button> <button class="add-button" type="button" data-edit-name>Изменить название</button></div>
+            </div>
           </header>
+          <div class="catalog-scroll">
           <fieldset class="loader-picker">
             <legend>Тип сборки</legend>
             <div class="loader-options">
@@ -440,10 +451,17 @@
           </fieldset>
           <div id="catalog-fields">
           <label>Поиск по версии<input id="version-search" type="search" placeholder="Например, 1.21.4" autofocus></label>
-          <label>Каталог Mojang<select id="versions" size="6" required></select></label>
-          <label><span>Название сборки <small>(необязательно)</small></span><input id="build-name" maxlength="128"></label>
-          <p role="status"></p>
-          <div data-name-conflict hidden><button class="add-button" type="button" data-numbered-name></button> <button class="add-button" type="button" data-edit-name>Изменить название</button></div>
+          <fieldset class="catalog-filters">
+            <legend>Показывать вместе с релизами</legend>
+            <label><input type="checkbox" id="snapshots">Снапшоты</label>
+            <label><input type="checkbox" id="betas">Бета-версии</label>
+            <label><input type="checkbox" id="alphas">Альфа-версии</label>
+          </fieldset>
+          <div class="catalog-version-picker">
+            <span id="versions-label">Каталог Mojang</span>
+            <div id="versions" role="listbox" aria-labelledby="versions-label" tabindex="0"></div>
+            <p id="versions-empty" hidden>Подходящих версий нет.</p>
+          </div>
           </div>
           <div id="catalog-import" hidden>
             <ul class="import-options" id="catalog-import-choices">
@@ -478,6 +496,7 @@
                 </section>
               </li>
             </ul>
+          </div>
           </div>
           <footer>
             <button type="button" class="add-button" data-close>Закрыть</button>
@@ -587,7 +606,11 @@
           <p id="whats-new-release" role="status">Загружаем список изменений…</p>
           <div class="changelog" id="whats-new-body"></div>
           <div class="whats-new-bottom">
-            <div class="release-timeline" id="whats-new-timeline" aria-label="Версии лаунчера"></div>
+            <div class="release-navigation">
+              <button class="add-button release-arrow" id="release-older" type="button" aria-label="Предыдущая версия" disabled>&lt;</button>
+              <div class="release-timeline" id="whats-new-timeline" aria-label="Версии лаунчера"></div>
+              <button class="add-button release-arrow" id="release-newer" type="button" aria-label="Следующая версия" disabled>&gt;</button>
+            </div>
             <footer>
               <button class="add-button" type="button" id="whats-new-link" hidden>Открыть на GitHub</button>
               <button class="add-button" type="submit" autofocus>Закрыть</button>

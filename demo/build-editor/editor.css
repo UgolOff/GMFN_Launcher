@@ -1,3 +1,5 @@
+@import '../../ui/src/scrollbar.css';
+
 @font-face {
   font-family: Ithaca;
   src: url('assets/Ithaca.ttf') format('truetype');
@@ -131,7 +133,7 @@ body { display: grid; min-height: 100dvh; place-items: center; background: #0c10
 .sources [data-source='modrinth'] .icon { color: #7ee1a8; }
 .sources [data-source='curseforge'] { --accent: #ffa77f; --tint: #3c2e2b; --tint-border: #72503e; }
 .sources [data-source='curseforge'] .icon { color: #ffa77f; }
-.filters, .results-scroll, .page { overflow: auto; scrollbar-width: thin; scrollbar-color: #46566c transparent; }
+.filters, .results-scroll, .page { overflow: auto; }
 .filters { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--border); }
 #reset { margin: 0 3px 6px; }
 .categories { display: grid; gap: 10px; }
@@ -292,6 +294,7 @@ dialog::backdrop { background: #0c1119bd; }
 .dialog-header { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 11px; }
 .dialog-header form { align-self: start; }
 #project-dialog-description { margin-block: 12px; color: var(--muted); }
+#project-dialog:has(.project-page:not(:empty)) { width: min(740px, calc(100% - 24px)); }
 .file-info { display: grid; gap: 2px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
 .file-info :is(span, time), .dialog-hint { color: var(--muted); font-size: 12px; }
 .dialog-hint { margin-top: 8px; }
@@ -309,12 +312,12 @@ dialog::backdrop { background: #0c1119bd; }
   .editor { width: calc(100% - 12px); height: calc(100dvh - 12px); }
   .pack, .page { padding: 12px; }
   .controls { padding-inline: 8px; }
-  .catalog { display: block; overflow: auto; scrollbar-width: thin; scrollbar-color: #46566c transparent; }
+  .catalog { display: block; overflow: auto; }
   .sidebar { padding: 10px 12px 8px; border-right: 0; border-bottom: 1px solid var(--border); }
   .sources { display: flex; flex-wrap: wrap; }
   .filters { margin-top: 8px; padding-top: 6px; overflow: visible; }
   .filters summary { margin-bottom: 2px; }
-  .categories { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); max-height: 145px; overflow: auto; scrollbar-width: thin; scrollbar-color: #46566c transparent; }
+  .categories { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); max-height: 145px; overflow: auto; }
   .toolbar { padding: 10px 12px 8px; }
   .results-scroll { padding: 2px 12px 12px; overflow: visible; }
 }
@@ -347,15 +350,18 @@ dialog::backdrop { background: #0c1119bd; }
 :root[data-embedded] {
   --background: #111722;
   --card: #17212f;
-  --border: #2b394c;
+  --border: var(--launcher-outline, #2b394c);
   --accent: var(--launcher-accent, #9bbfe7);
   --on-accent: var(--launcher-on-accent, #000);
   --tint: color-mix(in srgb, var(--accent) 17%, var(--card));
-  --tint-border: color-mix(in srgb, var(--accent) 35%, var(--border));
+  --tint-border: var(--launcher-active-outline, color-mix(in srgb, var(--accent) 35%, var(--border)));
 }
 
 [data-embedded] body { display: block; background: var(--background); }
 [data-embedded] .editor { width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+[data-embedded] :is(dialog, .secondary:hover, .icon-button:hover, .project:is(:hover, :focus-within)) {
+  border-color: var(--tint-border);
+}
 [data-embedded] .pack { background: radial-gradient(ellipse at 6% -45%, #334b5e, transparent 68%), #192536; }
 [data-embedded] .controls, [data-embedded] .sidebar { background: #131b28; }
 [data-embedded] .memory-track { background: linear-gradient(to right, var(--accent) var(--memory-fill, 0%), #34414e 0); }

@@ -29,11 +29,11 @@ export function mountColors(root: HTMLElement) {
   const outline = root.querySelector<HTMLInputElement>('#outline-color')!;
   const heading = root.querySelector<HTMLInputElement>('#heading-color')!;
   const showOutline = root.querySelector<HTMLInputElement>('#show-outline')!;
+  const followAccent = root.querySelector<HTMLInputElement>('#outline-follows-accent')!;
+  const hoverGlow = root.querySelector<HTMLInputElement>('#show-hover-glow')!;
   const colors = [titlebar, accent, outline, heading];
-  const switches = [showOutline];
+  const switches = [showOutline, followAccent, hoverGlow];
   const style = document.documentElement.style;
-  // Обводка задаётся на самом лаунчере: сезонные стили переопределяют переменную ниже :root.
-  const outlineStyle = root.style;
   let customHeading = false;
 
   function apply() {
@@ -42,11 +42,13 @@ export function mountColors(root: HTMLElement) {
     style.setProperty('--titlebar', titlebar.value);
     style.setProperty('--on-titlebar', titlebarText);
     style.setProperty('--heading-color', heading.value);
-    const outlineValue = showOutline.checked ? outline.value : 'transparent';
-    style.setProperty('--window-outline', outlineValue);
-    outlineStyle.setProperty('--window-outline', outlineValue);
     applyAccent(accent.value);
-    outline.disabled = !showOutline.checked;
+    root.style.setProperty('--window-outline', showOutline.checked
+      ? followAccent.checked ? 'var(--accent)' : outline.value
+      : 'transparent');
+    root.dataset.hoverGlow = hoverGlow.checked ? 'on' : 'off';
+    outline.disabled = !showOutline.checked || followAccent.checked;
+    followAccent.disabled = !showOutline.checked;
   }
 
   function values() {
@@ -61,7 +63,10 @@ export function mountColors(root: HTMLElement) {
       input.value = valid ? saved[index] : input.defaultValue;
       if (input === heading) customHeading = valid;
     });
-    switches.forEach((input, index) => { input.checked = saved[colors.length + index] !== '0'; });
+    switches.forEach((input, index) => {
+      const value = saved[colors.length + index];
+      input.checked = value == null ? input.defaultChecked : value === '1';
+    });
     apply();
   }
   try {

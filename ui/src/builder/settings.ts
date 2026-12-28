@@ -1,7 +1,8 @@
 import { mountInstalledContent, type FileActions } from '../content';
 import { versionLabel, type PlayInstance, type PlayState } from '../play-screen';
 import { curseForgeDependencyNames, curseForgeVersions, searchCurseForge } from './curseforge';
-import { loadDependencyNames, loadProjectVersions, searchProjects, type ContentKind, type ModProject, type ModVersion, type Sort } from './modrinth';
+import { loadDependencyNames, loadProjectPage, loadProjectVersions, searchProjects, type ContentKind, type ModProject, type ModVersion, type Sort } from './modrinth';
+import { showProjectPage } from './project-page';
 import markup from './settings.html?raw';
 import './settings.css';
 
@@ -418,6 +419,15 @@ export function mountInstanceSettings(settings: HTMLDialogElement, actions?: Bui
     updateAdd();
     if (!detail.open) detail.showModal();
     detail.scrollTop = 0;
+    const page = find('builder-project-page');
+    page.hidden = from !== 'modrinth';
+    if (!page.hidden) {
+      page.scrollTop = 0;
+      void showProjectPage(page, projectLink.href, async () => {
+        const info = await loadProjectPage(project.project_id, signal);
+        return { body: info.body, format: 'markdown', images: info.gallery };
+      }, signal);
+    }
 
     try {
       const available = await loadVersions(choice, signal);

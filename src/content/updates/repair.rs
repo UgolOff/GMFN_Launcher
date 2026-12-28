@@ -268,7 +268,7 @@ pub fn repair(
         .iter()
         .map(|m| (ContentKind::Mod, m.file_name.as_str()))
         .collect();
-    let files = identify(lib, instance, &only, &mut report, progress, false)?;
+    let files = identify(lib, instance, &only, &mut report, progress)?;
     let game = lib.game_dir(id)?;
     let index = read_index(game.parent().context("Нет папки сборки")?)?;
     for (name, requirements) in groups {

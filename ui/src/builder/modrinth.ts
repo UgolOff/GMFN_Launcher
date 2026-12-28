@@ -34,6 +34,7 @@ export type ModVersion = VersionRef & {
 
 type SearchPage = { hits: ModProject[]; total_hits: number };
 type ProjectRef = { id: string; title: string; icon_url: string | null };
+export type ProjectImage = { url: string; title?: string | null; description?: string | null };
 
 async function readModrinth<T>(path: string, params: Record<string, string>, signal: AbortSignal): Promise<T> {
   const response = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, {
@@ -59,6 +60,12 @@ export function searchProjects(target: Target, kind: CatalogKind, query: string,
     limit: String(PAGE_SIZE),
     offset: String(offset),
   }, signal);
+}
+
+export function loadProjectPage(projectId: string, signal: AbortSignal) {
+  return readModrinth<{ body: string; gallery?: ProjectImage[]; slug: string }>(
+    `project/${encodeURIComponent(projectId)}`, {}, signal,
+  );
 }
 
 export async function loadProjectVersions(target: Target, kind: CatalogKind, projectId: string, signal: AbortSignal) {

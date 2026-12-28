@@ -31,7 +31,10 @@
           <label>Добавить скины PNG <input id="skin-file" type="file" accept="image/png" multiple></label>
           <button class="launch-button" type="button" id="apply-skin" disabled>Применить скин</button>
           <label>Плащ аккаунта <select class="library-layout" id="capes" disabled><option value="">Без плаща</option></select></label>
-          <button class="add-button" type="button" id="apply-cape" disabled>Применить плащ на аккаунте</button>
+          <div class="wardrobe-actions">
+            <button class="add-button" type="button" id="apply-cape" disabled>Применить плащ на аккаунте</button>
+            <button class="add-button" type="button" id="refresh-appearance" disabled>Обновить плащи</button>
+          </div>
         </section>
       </div>
       <p id="wardrobe-note"></p><p role="status" id="wardrobe-status"></p>

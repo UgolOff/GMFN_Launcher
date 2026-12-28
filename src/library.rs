@@ -61,6 +61,8 @@ pub struct Settings {
     pub sync_game_options: bool,
     pub fullscreen: Option<bool>,
     pub discord_rpc: bool,
+    pub check_mod_updates: bool,
+    pub minimize_when_idle: bool,
     pub instance_sort: InstanceSort,
     pub rename_policy: RenamePolicy,
 }
@@ -73,6 +75,8 @@ impl Default for Settings {
             sync_game_options: true,
             fullscreen: None,
             discord_rpc: true,
+            check_mod_updates: false,
+            minimize_when_idle: false,
             instance_sort: InstanceSort::default(),
             rename_policy: RenamePolicy::default(),
         }
@@ -91,8 +95,8 @@ pub struct Instance {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     directory_name: Option<String>,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub skip_mod_update_check: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip_mod_update_check: Option<bool>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) mod_update_exclusions: BTreeMap<String, bool>,
     pub memory_mib: Option<NonZeroU32>,
@@ -112,6 +116,11 @@ pub struct PackOrigin {
 }
 
 impl Instance {
+    pub fn checks_mod_updates(&self, settings: &Settings) -> bool {
+        self.skip_mod_update_check
+            .map_or(settings.check_mod_updates, |skip| !skip)
+    }
+
     pub fn effective_memory_mib(&self, settings: &Settings) -> NonZeroU32 {
         self.memory_mib.unwrap_or(settings.default_memory_mib)
     }
@@ -250,13 +259,17 @@ impl Library {
         let _lock = self.lock_state()?;
         let mut state = self.state()?;
         let result = edit(&mut state)?;
+        self.save_state(&mut state)?;
+        Ok(result)
+    }
+
+    fn save_state(&self, state: &mut LibraryState) -> Result<()> {
         // Older launchers would discard directoryName and open an empty UUID folder.
         state.format_version = 2;
         replace_file(&self.root.join("library.json"), |file| {
-            serde_json::to_writer_pretty(file, &state)?;
+            serde_json::to_writer_pretty(file, state)?;
             Ok(())
-        })?;
-        Ok(result)
+        })
     }
 
     pub fn update_settings(&self, edit: impl FnOnce(&mut Settings)) -> Result<Settings> {
@@ -314,7 +327,7 @@ impl Library {
             version_id: version.id.clone(),
             loader,
             memory_mib: None,
-            skip_mod_update_check: false,
+            skip_mod_update_check: None,
             mod_update_exclusions: BTreeMap::new(),
             directory_name: None,
             catalog_pack: None,
@@ -328,6 +341,7 @@ impl Library {
         prepare(&mut instance, staging.path())?;
         let mut published = None;
         let result = self.update(|state| {
+            instance.skip_mod_update_check = Some(!state.settings.check_mod_updates);
             let directory = match self.available_directory(state, &instance.name, None) {
                 Err(error) if number_conflicts && error.is::<NameConflict>() => {
                     instance.name = error.downcast::<NameConflict>()?.suggestion;
@@ -365,7 +379,10 @@ impl Library {
                         "Путь сборки не является обычной папкой: {}",
                         folder.display()
                     );
-                    Some(lock_instance(&folder)?)
+                    crate::mods::checked_directory(self, &folder)?;
+                    let lock = lock_instance(&folder)?;
+                    crate::content::recover_pending(&folder)?;
+                    Some(lock)
                 }
                 Err(error) if error.kind() == ErrorKind::NotFound => None,
                 Err(error) => return Err(error).context("Не удалось проверить папку сборки"),
@@ -403,9 +420,13 @@ impl Library {
 
     pub fn rename_with_folder(&self, id: Uuid, name: &str, rename_folder: bool) -> Result<()> {
         let name = checked_name(name)?;
+        // Keep the library lock through the directory move, metadata commit and rollback.
+        // On Windows the launch-lock handle has to be closed immediately before a move.
+        let _library = self.lock_state()?;
+        let mut state = self.state()?;
         let mut moved = None;
-        let result = self.update(|state| {
-            let new_directory = self.available_directory(state, &name, Some(id))?;
+        let result = (|| {
+            let new_directory = self.available_directory(&state, &name, Some(id))?;
             let current_dir = state.instance(id)?.directory()?;
             if state.instance(id)?.name == name && (!rename_folder || current_dir == new_directory)
             {
@@ -423,7 +444,9 @@ impl Library {
                                 "Путь сборки не является обычной папкой: {}",
                                 old_folder.display()
                             );
+                            crate::mods::checked_directory(self, &old_folder)?;
                             let lock = lock_instance(&old_folder)?;
+                            crate::content::recover_pending(&old_folder)?;
                             drop(lock);
                             fs::rename(&old_folder, &new_folder)
                                 .context("Не удалось переименовать папку сборки")?;
@@ -438,14 +461,16 @@ impl Library {
                 state.instance_mut(id)?.directory_name = Some(new_directory);
             }
             state.instance_mut(id)?.name = name;
-            Ok(())
-        });
-        if result.is_err()
-            && let Some((old_folder, new_folder)) = moved
-        {
-            let _ = fs::rename(&new_folder, &old_folder);
+            self.save_state(&mut state)
+        })();
+        match (result, moved) {
+            (Err(error), Some((old_folder, new_folder))) => {
+                fs::rename(&new_folder, &old_folder)
+                    .with_context(|| format!("Не удалось откатить переименование после ошибки: {error:#}"))?;
+                Err(error)
+            }
+            (result, _) => result,
         }
-        result
     }
 
     pub fn set_memory(&self, id: Uuid, memory_mib: Option<NonZeroU32>) -> Result<()> {
@@ -472,7 +497,7 @@ impl Library {
 
     pub fn set_mod_update_check(&self, id: Uuid, enabled: bool) -> Result<()> {
         self.update(|state| {
-            state.instance_mut(id)?.skip_mod_update_check = !enabled;
+            state.instance_mut(id)?.skip_mod_update_check = Some(!enabled);
             Ok(())
         })
     }
@@ -495,8 +520,12 @@ impl Library {
         // Do not recreate the directory or take a new launch lock after removal commits.
         let _library = self.lock_state()?;
         let folder = self.folder(id)?;
+        // Recovery and mutation may only touch a real directory owned by this library.
+        crate::mods::checked_directory(self, &self.root.join("instances"))?;
         fs::create_dir_all(&folder)?;
+        crate::mods::checked_directory(self, &folder)?;
         let lock = lock_instance(&folder)?;
+        crate::content::recover_pending(&folder)?;
         Ok((folder, lock))
     }
 

@@ -219,7 +219,7 @@
             <span class="project-downloads" title="Загрузки"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span></span></span>
             <span title="Дата обновления"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time></time></span>
             <span class="cf-minecraft" title="Версия Minecraft"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"/></svg><span></span></span>
-            <select class="cf-file-version" hidden></select>
+            <select class="cf-file-version project-version-select" aria-label="Версия проекта" hidden></select>
             <span class="cf-project-loader" title="Загрузчик"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span></span></span>
             <a class="text-button project-link" target="_blank" rel="noopener noreferrer">Проект <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
           </div>
@@ -260,6 +260,7 @@
       <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
     </div>
     <p id="project-dialog-description"></p>
+    <section class="project-page" id="project-dialog-page" aria-label="Описание и скриншоты" tabindex="0"></section>
     <div class="file-info"><strong id="project-dialog-version"></strong><span id="project-dialog-target"></span><time id="project-dialog-date"></time></div>
     <p class="dialog-hint" id="project-dialog-hint"></p>
     <div class="dialog-actions">

@@ -59,6 +59,10 @@
         check(args.id === 'test' && args.kind === 'mod' && args.project === '42' && args.offset === null, 'Карточка должна запросить рекомендованный файл для открытой сборки');
         ++versionReads;
         return { versions: [{ versionId: '4', displayName: '1.0', dependencies: [{ modId: 18, relationType: 2 }] }], nextOffset: null };
+      case 'curse_project_page':
+        check(args.id === 'test' && args.project === 42, 'Неверный проект для страницы CurseForge');
+        return { slug: 'automation', description: '<h3>Подробности CurseForge</h3><img src="local.png" onerror="alert(1)">',
+          screenshots: [{ url: 'https://media.forgecdn.net/test.png', title: 'Галерея CurseForge' }] };
       case 'content_install':
         installs.push('direct');
         return installed();
@@ -83,6 +87,9 @@
   window.fetch = (url, ...args) => {
     const { origin, pathname } = new URL(url, location.href);
     if (origin !== 'https://api.modrinth.com') return fetchPage(url, ...args);
+    if (pathname === '/v2/project/modrinth-mod') {
+      return Promise.resolve(Response.json({ body: '## Подробности Modrinth', gallery: [{ url: 'https://cdn.modrinth.com/test.png' }] }));
+    }
     return Promise.resolve(Response.json(pathname.endsWith('/version')
       ? [{ id: 'v1', project_id: modrinth.project_id, version_number: '2.0', game_versions: ['1.21.4'], loaders: ['fabric'], files: [{ filename: 'example.jar' }], dependencies: [] }]
       : { hits: [modrinth], total_hits: 1 }));
@@ -141,6 +148,9 @@
     edit.click(); await tick();
     const projectDialog = find('#project-dialog');
     check(projectDialog.open && find('#project-dialog select').hidden && find('#project-dialog-install span').textContent === 'В черновик сборки', 'Карточка CurseForge должна добавлять мод в черновик с автоматическим подбором версии');
+    check(find('#project-dialog-page article h3')?.textContent === 'Подробности CurseForge'
+      && find('#project-dialog-page figure img')?.alt === 'Галерея CurseForge'
+      && !find('#project-dialog-page article img'), 'Страница CurseForge не отобразилась безопасно');
     const optional = projectDialog.querySelector('input[type=checkbox]');
     check(versionReads === 1 && !optional.parentElement.hidden, 'Нет необязательных зависимостей рекомендованного файла');
     optional.click(); find('#project-dialog-install').click(); await tick();
@@ -191,6 +201,8 @@
     find('#back-to-catalog').click(); await tick();
     await waitForProject();
     find('#projects .version-button').click(); await tick();
+    check(find('#project-dialog-page article h2')?.textContent === 'Подробности Modrinth'
+      && find('#project-dialog-page figure img'), 'Нет описания или галереи Modrinth');
     const versions = find('#project-dialog select');
     for (let i = 0; i < 100 && !versions.querySelector('option[value="v1"]'); ++i) await tick();
     check(versions.value === '', 'По умолчанию версия подбирается автоматически');

@@ -1,0 +1,39 @@
+@media (forced-colors: none) {
+  * {
+    --gmfn-scroll-track: var(--bar, var(--background, #151b23));
+    --gmfn-scroll-accent: var(--highlight, var(--accent, #9bbfe7));
+    --gmfn-scroll-thumb: color-mix(in srgb, var(--gmfn-scroll-accent) 46%, var(--gmfn-scroll-track));
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--gmfn-scroll-track);
+  }
+
+  ::-webkit-scrollbar-track { border-radius: 4px; }
+
+  ::-webkit-scrollbar-thumb {
+    border: 1px solid var(--gmfn-scroll-track);
+    border-radius: 4px;
+    background: var(--gmfn-scroll-thumb);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--gmfn-scroll-accent) 70%, var(--gmfn-scroll-track));
+  }
+
+  ::-webkit-scrollbar-thumb:active { background: var(--gmfn-scroll-accent); }
+  ::-webkit-scrollbar-button { display: none; }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--gmfn-scroll-thumb) var(--gmfn-scroll-track);
+    }
+  }
+}

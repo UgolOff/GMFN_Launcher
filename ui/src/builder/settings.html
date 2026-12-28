@@ -116,15 +116,16 @@
     <div><h2 id="builder-project-title" tabindex="-1" autofocus></h2><p class="builder-meta" id="builder-project-author"></p></div>
   </div>
   <p id="builder-project-description"></p>
+  <section class="project-page" id="builder-project-page" aria-label="Описание и скриншоты" tabindex="0" hidden></section>
   <a class="builder-link" id="builder-project-link" target="_blank" rel="noopener noreferrer" hidden>Страница проекта ↗</a>
   <div class="builder-version-heading">
     <label for="builder-version">Версия проекта</label>
     <span id="builder-latest" class="builder-badge" hidden>Рекомендуемая</span>
   </div>
-  <select id="builder-version" disabled></select>
+  <select class="project-version-select" id="builder-version" disabled></select>
   <div id="builder-alternatives" hidden>
     <label for="builder-game-versions">Версии Minecraft для этого проекта</label>
-    <select id="builder-game-versions"></select>
+    <select class="project-version-select" id="builder-game-versions"></select>
     <button class="builder-button" id="builder-create-compatible" type="button">Создать сборку для другой версии</button>
   </div>
   <button class="builder-link" id="builder-retry-versions" type="button" hidden>Повторить загрузку версий</button>

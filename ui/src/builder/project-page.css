@@ -1,0 +1,65 @@
+.project-page {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  max-height: 48dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline: 4px;
+}
+.project-page:empty { display: none; }
+
+.project-page :is(img, table, pre) { max-width: 100%; }
+.project-page img { display: block; height: auto; margin-inline: auto; border-radius: 6px; }
+.project-page img[hidden] { display: none; }
+.project-page article > * + * { margin-block-start: 10px; }
+.project-page :is(table, pre) { display: block; overflow: auto; }
+.project-page a { color: var(--highlight, var(--accent)); }
+.project-page-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.project-page-gallery figure { margin: 0; min-width: 0; }
+.project-page-gallery figcaption { color: var(--muted); font-size: .9em; margin-top: 5px; }
+
+.project-version-field {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.project-version-field > span {
+  font-size: .9em;
+  color: var(--muted);
+}
+
+:is(dialog, .project) select.project-version-select {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 36px 8px 11px;
+  border: 1px solid var(--launcher-outline, var(--surface-outline, var(--border)));
+  border-radius: 9px;
+  background-color: var(--card, var(--bar));
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--text);
+  color-scheme: dark;
+  font: inherit;
+}
+
+:is(dialog, .project) select.project-version-select:hover:not(:disabled) {
+  background-color: var(--accent-surface, var(--card));
+  border-color: var(--launcher-active-outline, var(--active-outline, var(--accent)));
+}
+
+.project-version-select:focus-visible { outline: 2px solid var(--highlight, var(--accent)); outline-offset: 2px; }
+.project-version-select:disabled { opacity: .65; cursor: default; }
+.project-version-select option { background: var(--card, var(--bar)); color: var(--text); }

@@ -9,13 +9,14 @@
   import { mockIPC } from '@tauri-apps/api/mocks';
   import markup from '/index.html?raw';
   import { startDesktop } from '/src/desktop.ts';
+  import '/styles.css';
 
   const root = new DOMParser().parseFromString(markup, 'text/html').querySelector('#play-screen');
   document.body.append(root);
   const instances = ['1.20.5', '26.4'].map(name => ({ id: crypto.randomUUID(), name, versionId: name }));
   let state = {
     instances, selectedInstance: instances[0].id, accounts: [{ id: 'test', name: 'Test', kind: 'local' }],
-    selectedAccount: 'test', settings: { filters: {}, defaultMemoryMib: 2048, syncGameOptions: true, discordRpc: true },
+    selectedAccount: 'test', settings: { filters: {}, defaultMemoryMib: 2048, syncGameOptions: true, discordRpc: true, checkModUpdates: true, minimizeWhenIdle: false },
   };
   const firstSave = Promise.withResolvers(), secondSave = Promise.withResolvers(), failedSave = Promise.withResolvers();
   const saves = [firstSave, secondSave, failedSave];
@@ -41,6 +42,7 @@
       case 'startup_pack_link': return null;
       case 'instance_banner': return new ArrayBuffer(0);
       case 'content_files': return [];
+      case 'set_webview_background': return;
       case 'content_updates':
         if (launches.length) throw Error('Сеть недоступна');
         args.progress.onmessage({stage:'Проверка обновлений модов', completed:1, total:2});
@@ -61,6 +63,8 @@
       case 'set_settings':
         await memorySaves.shift().promise;
         state = { ...state, settings: { ...state.settings, ...args } }; return state;
+      case 'set_filters':
+        state = { ...state, settings: { ...state.settings, filters: args.filters } }; return state;
       case 'set_instance_sort':
         state = { ...state, settings: { ...state.settings, instanceSort: args.instanceSort } }; return state;
       case 'launch_instance':
@@ -73,6 +77,7 @@
         };
         return launches.length === 1 ? firstLaunch.promise : failedLaunch.promise;
       case 'catalog': return args.cached ? { versions: ['1.21.11', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })), refreshDue:true } : refreshed.promise;
+      case 'loader_game_versions': return args.loader === 'fabric' ? ['1.21.4'] : [];
       case 'add_instance': addedVersion = args.versionId; return state;
       case 'preview_pack': return { name: imported.name, minecraft: imported.versionId, loader: {kind:'fabric',version:'0.16.10'}, files: [{kind:'mod',name:'local.jar',size:42,sha512Prefix:'0123456789abcdef'}] };
       case 'pick_pack_files': return ['friend.zip'];
@@ -118,7 +123,7 @@
     check(!launches.length, 'Запуск до подтверждения выбора');
     secondSave.resolve(); await tick();
     const updates = find('.addon-updates');
-    check(updates?.closest('.launch-status') && !find('dialog.addon-updates') && updates.textContent.includes('Откат') && !launches.length && updates.querySelectorAll('.addon-list input:checked').length === 3, 'Нет выбора версий под полосой запуска');
+    check(updates?.open && updates.textContent.includes('Откат') && !launches.length && updates.querySelectorAll('.addon-list input:checked').length === 3, 'Нет выбора обновлений перед запуском');
     updates.querySelector('input').click();
     check(updates.querySelector('.launch-button').disabled, 'Можно скачать пустой список');
     updates.querySelector('input').click();
@@ -154,16 +159,40 @@
     const search = find('#version-search'); search.value = '1.21'; search.dispatchEvent(new Event('input'));
     await tick();
     const versions = find('#versions');
-    check(versions.value === '1.21', 'Поиск точной версии выбрал другой релиз');
-    versions.value = '1.21.4';
-    versions.dispatchEvent(new Event('change'));
-    refreshed.resolve({versions: ['1.21.11', '1.21.7', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })), refreshError: null});
+    const selectedVersion = () => versions.querySelector('[aria-selected=true] strong')?.textContent;
+    check(selectedVersion() === '1.21', 'Поиск точной версии выбрал другой релиз');
+    const buildName = find('#build-name');
+    check(buildName.closest('.dialog-heading') && buildName.placeholder === '1.21', 'Название сборки не видно над списком версий');
+    [...versions.children].find(option => option.querySelector('strong').textContent === '1.21.4').click();
+    refreshed.resolve({versions: [
+      ...['1.21.11', '1.21.7', '1.21.4', '1.21'].map(id => ({ id, kind: 'release' })),
+      { id: '1.21.4-pre1', kind: 'snapshot' },
+    ], refreshError: null});
     await tick();
-    check(versions.value === '1.21.4', 'Фоновое обновление каталога сбросило выбор версии');
+    check(selectedVersion() === '1.21.4', 'Фоновое обновление каталога сбросило выбор версии');
+    check(!versions.querySelector('[data-kind=snapshot]'), 'Снапшот виден без включённого фильтра');
+    find('#snapshots').click(); await tick();
+    check(versions.querySelector('[data-kind=snapshot]') && selectedVersion() === '1.21.4'
+      && state.settings.filters.snapshots, 'Фильтр снапшотов сбросил выбор или не сохранился');
     search.value = '1.2'; search.dispatchEvent(new Event('input'));
-    versions.form.requestSubmit(); await tick();
+    versions.closest('form').requestSubmit(); await tick();
     check(addedVersion === '1.21.4', 'При добавлении сбросился выбранный вручную релиз');
     find('#open-settings').click();
+    find('[name=theme-mode][value=standard]').click();
+    const outline = find('#show-outline'), outlineCard = find('.window-mode-card');
+    check(getComputedStyle(outlineCard).borderTopColor === 'rgba(0, 0, 0, 0)', 'У карточки есть постоянная обводка');
+    const outlineColor = () => root.style.getPropertyValue('--window-outline');
+    const visibleOutline = outlineColor();
+    outline.click();
+    check(outlineColor() !== visibleOutline, 'Выключатель не меняет обводку в стандартном виде');
+    const glow = find('#show-hover-glow'), initialGlow = root.dataset.hoverGlow;
+    const windowColor = outlineColor();
+    glow.click();
+    check(root.dataset.hoverGlow !== initialGlow && outlineColor() === windowColor, 'Свечение связано с обводкой окна');
+    glow.click();
+    outline.click();
+    check(outlineColor() === visibleOutline && outlineCard.contains(find('#sync-game-options')), 'Обводка не восстановилась или синхронизация вне настроек запуска');
+    find('[name=theme-mode][value=seasonal]').click();
     const memory = find('#default-memory'), changes = find('#settings-changes'), discordRpc = find('#discord-rpc');
     const edit = (el, value) => { el.value = value; el.dispatchEvent(new Event('input', {bubbles:true})); };
     const layout = find('#library-layout'), originalLayout = layout.value, layoutKey = localStorage.getItem('gmfn-library-layout');
@@ -207,9 +236,12 @@
 
     find('#open-play').click(); find('#add-version').click();
     const tile = find('.loader-options > #import-pack'), packDialog = find('#pack-dialog'), catalogDialog = find('#catalog-dialog');
+    const catalogSize = [catalogDialog.offsetWidth, catalogDialog.offsetHeight].join();
     check(tile && tile.previousElementSibling.dataset.loader === 'quilt', 'Импорт должен стоять рядом с загрузчиками');
     tile.focus(); tile.click();
     check(!find('#catalog-import').hidden && find('#catalog-fields').hidden && tile.classList.contains('is-active'), 'Импорт не показал выбор способа на месте версий');
+    check(catalogSize === [catalogDialog.offsetWidth, catalogDialog.offsetHeight].join()
+      && catalogDialog.matches(':modal'), 'Каталог изменил размер или перестал открываться поверх лаунчера');
     find('[name=loader][value=vanilla]').click();
     check(find('#catalog-import').hidden && !find('#catalog-fields').hidden && !tile.classList.contains('is-active'), 'С выбранного загрузчика нельзя вернуться к версиям');
     tile.click();
@@ -235,12 +267,15 @@
     find('#migrate-instance').click(); await tick();
     const submit = find('#catalog-form [type=submit]');
     const prismEntry = find('#import-catalog-prism');
-    check(versions.value === imported.versionId && submit.disabled && tile.hidden && find('#catalog-import').hidden, 'Перенос должен начинаться с исходной версии и загрузчика');
-    versions.value = '1.21.7'; versions.dispatchEvent(new Event('change'));
+    check(selectedVersion() === imported.versionId && submit.disabled && tile.hidden && find('#catalog-import').hidden, 'Перенос должен начинаться с исходной версии и загрузчика');
+    const chooseVersion = id => [...versions.querySelectorAll('[role=option]')].find(option => option.querySelector('strong').textContent === id).click();
+    chooseVersion('1.21.7');
     check(!submit.disabled, 'Нельзя выбрать только другую версию Minecraft');
-    versions.value = imported.versionId; versions.dispatchEvent(new Event('change'));
+    chooseVersion(imported.versionId);
     check(submit.disabled, 'Можно запустить перенос с прежней версией и загрузчиком');
-    find('[name=loader][value=fabric]').click();
+    find('[name=loader][value=fabric]').click(); await tick();
+    check([...versions.querySelectorAll('[role=option]')].map(option => option.querySelector('strong').textContent).join() === '1.21.4',
+      'Каталог Fabric показывает версии без совместимого загрузчика');
     edit(find('#build-name'), 'Копия');
     check(!submit.disabled, 'Нельзя выбрать только другой загрузчик');
     submit.click(); await tick();

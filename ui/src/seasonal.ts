@@ -6,6 +6,7 @@ export type SeasonChoice = 'auto' | SeasonKind;
 
 const MODE_KEY = 'gmfn-theme-mode';
 const SEASON_KEY = 'gmfn-theme-season';
+const HATS_KEY = 'gmfn-theme-hats';
 const PARTICLES_KEY = 'gmfn-theme-particles';
 const TAB_SWIPE_KEY = 'gmfn-tab-swipe';
 
@@ -127,52 +128,6 @@ const BRAND_ORNAMENTS_HTML = `
   </svg>
 `;
 
-const HERO_DECOR_HTML = `
-  <svg class="hero-season-decor decor-winter" viewBox="0 0 1040 250" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0 H1040 V12 C1000 18 985 8 945 14 C905 20 875 9 830 15 C785 21 755 8 710 13 C660 18 630 10 580 15 C530 20 490 8 440 14 C390 20 350 9 300 15 C250 21 200 10 150 15 C100 20 50 9 0 14 Z"
-          fill="rgba(232,247,255,.88)"/>
-    <path d="M120 13 l5 18 l5 -18 M340 13 l4 14 l4 -14 M620 13 l6 22 l5 -22 M860 13 l5 17 l4 -17 M975 13 l4 13 l4 -13"
-          fill="rgba(182,231,255,.55)"/>
-  </svg>
-  <svg class="hero-season-decor decor-spring" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
-    <path d="M1040 14 C970 30 920 48 860 72 C820 88 790 82 760 96" stroke="rgba(122,82,99,.78)" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <path d="M940 42 C915 22 895 16 868 18" stroke="rgba(122,82,99,.72)" stroke-width="2.8" fill="none" stroke-linecap="round"/>
-    <g fill="#f8b4cf" opacity=".92">
-      <circle cx="870" cy="18" r="7"/><circle cx="880" cy="24" r="6"/><circle cx="862" cy="26" r="5.5"/>
-      <circle cx="916" cy="54" r="8"/><circle cx="927" cy="60" r="6.5"/><circle cx="906" cy="62" r="6"/>
-      <circle cx="826" cy="82" r="7.5"/><circle cx="836" cy="88" r="6"/><circle cx="816" cy="89" r="5.5"/>
-      <circle cx="766" cy="94" r="6.5"/><circle cx="758" cy="89" r="5"/>
-    </g>
-    <g fill="#ffe999">
-      <circle cx="870" cy="21" r="2.2"/><circle cx="916" cy="57" r="2.5"/><circle cx="826" cy="85" r="2.3"/>
-    </g>
-  </svg>
-  <svg class="hero-season-decor decor-summer" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="gmfn-summer-sun" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#ffe78c" stop-opacity=".75"/>
-        <stop offset="45%" stop-color="#ffd166" stop-opacity=".22"/>
-        <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <circle cx="965" cy="46" r="125" fill="url(#gmfn-summer-sun)"/>
-    <circle cx="965" cy="46" r="22" fill="#ffe999" opacity=".88"/>
-    <path d="M965 46 L760 250 M965 46 L860 250 M965 46 L670 190" stroke="rgba(255,232,145,.13)" stroke-width="26"/>
-  </svg>
-  <svg class="hero-season-decor decor-autumn" viewBox="0 0 1040 250" preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
-    <path d="M1040 8 C985 26 942 46 894 64" stroke="rgba(128,74,44,.75)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-    <g transform="translate(955 18) rotate(18)" fill="#f4a261" opacity=".9">
-      <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
-    </g>
-    <g transform="translate(905 42) rotate(-22) scale(1.15)" fill="#e76f51" opacity=".88">
-      <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
-    </g>
-    <g transform="translate(866 56) rotate(10) scale(.9)" fill="#f6c15c" opacity=".85">
-      <path d="M15 3 L18 10 L25 8 L21 14 L27 17 L19 19 L20 24 L15 21 L10 24 L11 19 L3 17 L9 14 L5 8 L12 10 Z"/>
-    </g>
-  </svg>
-`;
-
 const LAUNCH_SNOW_CAP_HTML = `
   <svg class="launch-snow-cap" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true">
     <path d="M2 7 C14 1, 30 2, 42 6 C54 9, 68 1, 86 4 C100 6, 110 2, 118 7 C115 11, 102 9, 90 10 C72 12, 54 11, 36 10 C18 9, 8 11, 2 7 Z" fill="#f3f9ff"/>
@@ -206,11 +161,6 @@ function mountDecorations(root: HTMLElement) {
     wrap.append(parseHtml(BRAND_ORNAMENTS_HTML), brand);
   }
 
-  const playHero = root.querySelector<HTMLElement>('#play-panel .hero');
-  if (playHero && !playHero.querySelector('.hero-season-decor')) {
-    playHero.prepend(parseHtml(HERO_DECOR_HTML));
-  }
-
   const launchButton = root.querySelector<HTMLElement>('#launch-button');
   if (launchButton && !launchButton.querySelector('.launch-snow-cap')) {
     launchButton.prepend(parseHtml(LAUNCH_SNOW_CAP_HTML));
@@ -236,6 +186,36 @@ function createParticleEngine(root: HTMLElement, canvas: HTMLCanvasElement) {
   let season: SeasonKind = detectCurrentSeason();
   let rafId = 0;
   let particles: Particle[] = [];
+
+  let hoveredBanner: HTMLElement | null = null;
+  function resetBanner() {
+    hoveredBanner?.style.removeProperty('--banner-pan');
+    hoveredBanner = null;
+  }
+  let pointerX = 0, pointerY = 0, gustUntil = 0;
+  root.addEventListener('pointermove', event => {
+    if (!active || reducedMotion.matches) return;
+    const rect = canvas.getBoundingClientRect();
+    pointerX = event.clientX - rect.left;
+    pointerY = event.clientY - rect.top;
+    gustUntil = performance.now() + 550;
+    const banner = event.target instanceof Element && event.pointerType !== 'touch'
+      ? event.target.closest<HTMLElement>('.hero:not(#settings-panel .hero), .instance-card') : null;
+    if (banner !== hoveredBanner) resetBanner();
+    if (banner) {
+      hoveredBanner = banner;
+      const bounds = banner.getBoundingClientRect();
+      const position = (event.clientX - bounds.left) / bounds.width;
+      const travel = banner.matches('.section-hero') ? 9 : 2;
+      banner.style.setProperty('--banner-pan', ((0.5 - position) * 2 * travel).toFixed(2) + '%');
+    }
+  });
+  root.addEventListener('pointerleave', resetBanner);
+  root.addEventListener('pointerout', event => {
+    if (hoveredBanner && !(event.relatedTarget instanceof Node && hoveredBanner.contains(event.relatedTarget))) {
+      resetBanner();
+    }
+  });
 
   function resize() {
     if (!ctx) return;
@@ -333,6 +313,16 @@ function createParticleEngine(root: HTMLElement, canvas: HTMLCanvasElement) {
       p.x += p.vx + Math.sin(p.phase) * (season === 'summer' ? 0.3 : 0.44);
       p.y += p.vy;
 
+      if (now < gustUntil) {
+        const dx = p.x - pointerX;
+        const dy = p.y - pointerY;
+        const falloff = Math.max(0, 1 - (dx * dx + dy * dy) / 22500);
+        const force = falloff * (gustUntil - now) / 550;
+        const direction = season === 'summer' ? -0.024 : 0.045;
+        p.x += (dx * direction - dy * 0.018) * force;
+        p.y += (dy * direction + dx * 0.018) * force;
+      }
+
       if (season === 'summer' ? p.y < -16 : p.y > height + 18) {
         particles[i] = spawn(false);
         continue;
@@ -404,6 +394,7 @@ function createParticleEngine(root: HTMLElement, canvas: HTMLCanvasElement) {
 
   return {
     update(enabled: boolean, nextSeason: SeasonKind) {
+      resetBanner();
       const seasonChanged = season !== nextSeason;
       season = nextSeason;
       active = enabled;
@@ -422,6 +413,8 @@ export function mountSeasonal(root: HTMLElement) {
   const modeRadios = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="theme-mode"]'));
   const subpanel = root.querySelector<HTMLElement>('#seasonal-subpanel');
   const seasonButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-season-pick]'));
+  const hatsOption = root.querySelector<HTMLElement>('#winter-hats-option');
+  const hatsSwitch = root.querySelector<HTMLInputElement>('#winter-hats');
   const particlesSwitch = root.querySelector<HTMLInputElement>('#seasonal-particles');
   const tabSwipeSwitch = root.querySelector<HTMLInputElement>('#tab-swipe-animation');
   const activeCaption = root.querySelector<HTMLElement>('#season-active-caption');
@@ -434,12 +427,14 @@ export function mountSeasonal(root: HTMLElement) {
 
   let mode: ThemeMode = 'seasonal';
   let seasonChoice: SeasonChoice = 'auto';
+  let hats = true;
   let particles = true;
   let tabSwipe = true;
 
   try {
     mode = parseMode(localStorage.getItem(MODE_KEY));
     seasonChoice = parseSeasonChoice(localStorage.getItem(SEASON_KEY));
+    hats = parseParticles(localStorage.getItem(HATS_KEY));
     particles = parseParticles(localStorage.getItem(PARTICLES_KEY));
     tabSwipe = parseParticles(localStorage.getItem(TAB_SWIPE_KEY));
   } catch (error) {
@@ -448,11 +443,19 @@ export function mountSeasonal(root: HTMLElement) {
 
   let savedMode = mode;
   let savedSeasonChoice = seasonChoice;
+  let savedHats = hats;
   let savedParticles = particles;
   let savedTabSwipe = tabSwipe;
 
   function apply() {
-    const detected = detectCurrentSeason();
+    const today = new Date();
+    if (import.meta.env.DEV && root.dataset.previewDate) {
+      const [month, day] = root.dataset.previewDate.split('-').map(Number);
+      today.setMonth(month - 1, day);
+    }
+    const detected = detectCurrentSeason(today);
+    const holiday = today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 7);
+    root.dataset.hats = hats && holiday ? 'on' : 'off';
     const resolvedSeason: SeasonKind = seasonChoice === 'auto' ? detected : seasonChoice;
     const info = SEASON_LABELS[resolvedSeason];
 
@@ -468,7 +471,7 @@ export function mountSeasonal(root: HTMLElement) {
         : `Выбрано вручную: ${info.name}`;
     }
     if (colorsNote) {
-      colorsNote.textContent = `В сезонном виде активна палитра «${info.name}». Ваши цвета сохранятся для стандартного вида.`;
+      colorsNote.textContent = `В сезонном виде действует палитра «${info.name}». При привязке обводки используется её акцент.`;
     }
 
     for (const radio of modeRadios) radio.checked = radio.value === mode;
@@ -476,6 +479,8 @@ export function mountSeasonal(root: HTMLElement) {
     for (const button of seasonButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.seasonPick === seasonChoice));
     }
+    if (hatsOption) hatsOption.hidden = resolvedSeason !== 'winter';
+    if (hatsSwitch) hatsSwitch.checked = hats;
     if (particlesSwitch) particlesSwitch.checked = particles;
     if (tabSwipeSwitch) tabSwipeSwitch.checked = tabSwipe;
 
@@ -503,6 +508,11 @@ export function mountSeasonal(root: HTMLElement) {
     });
   }
 
+  hatsSwitch?.addEventListener('change', () => {
+    hats = hatsSwitch.checked;
+    apply();
+  });
+
   particlesSwitch?.addEventListener('change', () => {
     particles = particlesSwitch.checked;
     apply();
@@ -513,13 +523,24 @@ export function mountSeasonal(root: HTMLElement) {
     apply();
   });
 
+  function scheduleMidnight() {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    window.setTimeout(() => {
+      apply();
+      scheduleMidnight();
+    }, Math.max(1000, next.getTime() - Date.now()));
+  }
+
+  scheduleMidnight();
   apply();
 
   return {
-    dirty: () => mode !== savedMode || seasonChoice !== savedSeasonChoice || particles !== savedParticles || tabSwipe !== savedTabSwipe,
+    dirty: () => mode !== savedMode || seasonChoice !== savedSeasonChoice || hats !== savedHats || particles !== savedParticles || tabSwipe !== savedTabSwipe,
     reset() {
       mode = savedMode;
       seasonChoice = savedSeasonChoice;
+      hats = savedHats;
       particles = savedParticles;
       tabSwipe = savedTabSwipe;
       apply();
@@ -527,10 +548,12 @@ export function mountSeasonal(root: HTMLElement) {
     save() {
       localStorage.setItem(MODE_KEY, mode);
       localStorage.setItem(SEASON_KEY, seasonChoice);
+      localStorage.setItem(HATS_KEY, hats ? 'on' : 'off');
       localStorage.setItem(PARTICLES_KEY, particles ? 'on' : 'off');
       localStorage.setItem(TAB_SWIPE_KEY, tabSwipe ? 'on' : 'off');
       savedMode = mode;
       savedSeasonChoice = seasonChoice;
+      savedHats = hats;
       savedParticles = particles;
       savedTabSwipe = tabSwipe;
     },

@@ -87,6 +87,40 @@ pub fn curse_categories(lib: &Library, id: Uuid, kind: Option<ContentKind>) -> R
     ]))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseProjectPage {
+    slug: String,
+    description: String,
+    screenshots: Vec<CurseScreenshot>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct CurseScreenshot {
+    url: String,
+    title: String,
+    description: String,
+}
+
+pub fn curse_project_page(lib: &Library, id: Uuid, project: u64) -> Result<CurseProjectPage> {
+    #[derive(Deserialize)]
+    struct Metadata {
+        slug: String,
+        #[serde(default)]
+        screenshots: Vec<CurseScreenshot>,
+    }
+
+    let state = lib.state()?;
+    let cat = Catalog::new(lib, state.instance(id)?, Source::Curseforge)?;
+    let info: CurseData<Metadata> = json(cat.curse(&format!("mods/{project}"))?)?;
+    let description: CurseData<String> = json(cat.curse(&format!("mods/{project}/description"))?)?;
+    Ok(CurseProjectPage {
+        slug: info.data.slug,
+        description: description.data,
+        screenshots: info.data.screenshots,
+    })
+}
+
 fn archive_artifact(cat: &Catalog<'_>, project: &str, version: &str) -> Result<Artifact> {
     match cat.source {
         Source::Modrinth => {

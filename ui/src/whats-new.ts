@@ -34,22 +34,52 @@ export function mountWhatsNew(root: HTMLElement) {
   const body = dialog.querySelector<HTMLElement>('#whats-new-body')!;
   const github = dialog.querySelector<HTMLButtonElement>('#whats-new-link')!;
   const timeline = dialog.querySelector<HTMLElement>('#whats-new-timeline')!;
+  const older = dialog.querySelector<HTMLButtonElement>('#release-older')!;
+  const newer = dialog.querySelector<HTMLButtonElement>('#release-newer')!;
   const bannerTitle = root.querySelector<HTMLElement>('#whats-new-banner-title');
   let notes: ReleaseNotes[] = [];
   let loading = false;
+  let selected = -1;
+  let transition: Animation | undefined;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function show(index: number) {
     const note = notes[index];
     if (!note) return;
+    const previous = selected;
+    selected = index;
+    older.disabled = index === 0;
+    newer.disabled = index === notes.length - 1;
     for (const node of timeline.querySelectorAll<HTMLButtonElement>('.release-node')) {
-      node.setAttribute('aria-pressed', String(Number(node.dataset.index) === index));
+      const active = Number(node.dataset.index) === index;
+      node.setAttribute('aria-pressed', String(active));
+      if (active) {
+        const bounds = node.getBoundingClientRect();
+        const viewport = timeline.getBoundingClientRect();
+        const offset = bounds.left < viewport.left ? bounds.left - viewport.left : Math.max(0, bounds.right - viewport.right);
+        if (offset) timeline.scrollBy({ left: offset, behavior: previous === -1 || reducedMotion.matches ? 'instant' : 'smooth' });
+      }
     }
-    release.textContent = note.version ? `Версия ${note.version}` : 'Последняя версия';
+    if (previous === index) return;
+    const title = note.name.trim();
+    const description = title.replace(/^v(?=\d)/i, '') === note.version ? '' : title;
+    release.textContent = note.version
+      ? [`Версия ${note.version}`, description].filter(Boolean).join(' · ')
+      : title || 'Последняя версия';
     body.replaceChildren(renderMarkdown(note.body || 'Описание изменений не опубликовано.'));
     body.scrollTop = 0;
+    transition?.cancel();
+    if (previous !== -1 && !reducedMotion.matches) {
+      transition = body.animate([
+        { opacity: .35, transform: `translateX(${index > previous ? 9 : -9}px)` },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 180, easing: 'ease-out' });
+    }
     github.dataset.url = note.url;
     github.hidden = !note.url;
   }
+  older.onclick = () => show(selected - 1);
+  newer.onclick = () => show(selected + 1);
 
   function node(index: number, version: string) {
     const button = document.createElement('button');
@@ -61,10 +91,10 @@ export function mountWhatsNew(root: HTMLElement) {
     button.title = version;
     button.append(document.createElement('span'));
     button.firstElementChild!.className = 'release-dot';
-    const tip = document.createElement('span');
-    tip.className = 'release-tooltip';
-    tip.textContent = version;
-    button.append(tip);
+    const label = document.createElement('span');
+    label.className = 'release-label';
+    label.textContent = version;
+    button.append(label);
     button.addEventListener('click', () => show(index));
     return button;
   }
@@ -83,7 +113,6 @@ export function mountWhatsNew(root: HTMLElement) {
       if (bannerTitle && latest?.version) bannerTitle.textContent = `Что нового в ${latest.version}`;
       if (notes.length) {
         show(notes.length - 1);
-        timeline.scrollLeft = timeline.scrollWidth;
       } else release.textContent = 'Список изменений пока пуст.';
     }).catch(error => {
       release.textContent = 'Не удалось получить список изменений.';
@@ -96,6 +125,7 @@ export function mountWhatsNew(root: HTMLElement) {
     trigger.addEventListener('click', () => {
       dialog.showModal();
       load();
+      if (selected !== -1) show(selected);
     });
   }
 

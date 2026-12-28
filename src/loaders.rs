@@ -152,6 +152,26 @@ struct ForgeVersion {
     stable: bool,
 }
 
+pub fn supported_games(kind: LoaderKind) -> Result<Vec<String>> {
+    let http = remote::client()?;
+    let timeout = std::time::Duration::from_secs(15);
+    if let Some(meta) = kind.meta() {
+        let games: Vec<MetaVersion> =
+            json(http.get(format!("{meta}/versions/game")).timeout(timeout))?;
+        return Ok(games.into_iter().map(|game| game.version).collect());
+    }
+    let manifest: ForgeVersions = json(
+        http.get(format!("{META}/{}/v0/manifest.json", kind.family()))
+            .timeout(timeout),
+    )?;
+    Ok(manifest
+        .games
+        .into_iter()
+        .filter(|game| !game.loaders.is_empty())
+        .map(|game| game.id)
+        .collect())
+}
+
 /// Pin a published loader before committing the instance. Unsupported combinations never create a card.
 pub fn resolve(kind: LoaderKind, mc: &str) -> Result<Loader> {
     identifier(mc)?;

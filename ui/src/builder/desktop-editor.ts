@@ -2,7 +2,8 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import markup from '../../../demo/build-editor/index.html?raw';
 import { versionLabel, type PlayInstance } from '../play-screen';
 import { categoryGroups, projects, releases, projectUrl, sources, titles, type Category, type Groups, type Project, type Release, type Source } from './desktop-catalog';
-import { loadDependencyNames, type CatalogKind, type ContentKind } from './modrinth';
+import { loadDependencyNames, loadProjectPage, type CatalogKind, type ContentKind, type ProjectImage } from './modrinth';
+import { showProjectPage } from './project-page';
 import { connectGeneral } from './editor-general';
 import { downloadRows, rollbackMod, scanAddons, type Progress } from './content-updates';
 import { ArrowUp, createElement, History } from 'lucide';
@@ -18,8 +19,8 @@ type Actions = {
   importPack(source: Source, project: string, version: string): Promise<void>;
   chooseMinecraft(version?: string): void;
 };
-type Choice = { project: Project; source: Source; kind: CatalogKind };
 type ProjectCard = Pick<Project, 'title' | 'description' | 'icon_url'>;
+type Choice = { project: ProjectCard & Pick<Project, 'project_id' | 'slug'>; source: Source; kind: CatalogKind };
 type FileEntry = {
   fileName: string; enabled: boolean; kind: ContentKind; skipUpdates?: boolean;
   project?: { source: Source; id: string; card?: ProjectCard };
@@ -49,19 +50,30 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
   const filterPanel = find<HTMLDetailsElement>('filters');
   const sortControl = sort.parentElement!, searchControls = search.closest('.search-controls')!;
   const dialog = find<HTMLDialogElement>('project-dialog'), confirm = button('project-dialog-install');
-  const versionChoice = doc.createElement('select'); versionChoice.setAttribute('aria-label', 'Версия проекта');
-  find('project-dialog-version').replaceWith(versionChoice);
+  const projectPage = find('project-dialog-page');
+  const versionChoice = doc.createElement('select');
+  versionChoice.id = 'project-dialog-version';
+  versionChoice.className = 'project-version-select';
+  const versionField = doc.createElement('label');
+  versionField.className = 'project-version-field';
+  const versionLabelText = doc.createElement('span');
+  versionLabelText.textContent = 'Версия проекта';
+  versionField.append(versionLabelText, versionChoice);
+  find('project-dialog-version').replaceWith(versionField);
   const optional = doc.createElement('label'), include = doc.createElement('input'); include.type = 'checkbox';
   optional.append(include, ' Загружать необязательные зависимости'); find('project-dialog-hint').after(optional);
   const more = doc.createElement('button'); more.type = 'button'; more.className = 'secondary'; list.after(more);
   const website = doc.createElement('a'); website.className = 'secondary'; website.textContent = 'Открыть сайт CurseForge'; website.hidden = true; more.after(' ', website);
   const other = doc.createElement('button'); other.type = 'button'; other.className = 'secondary'; other.textContent = 'Добавить другую версию Minecraft'; other.onclick = () => actions.chooseMinecraft(); find('no-results').append(other);
   const draft = new Map<string, Draft>(), versionCache = new Map<string, Promise<Release[]>>();
+  const editorLifetime = new AbortController();
+  doc.defaultView?.addEventListener('pagehide', () => editorLifetime.abort(), { once: true });
   const groupCache = new Map<string, Groups>();
   const legacyCards = new Map<string, Promise<ProjectCard | undefined>>();
   let files: FileEntry[] = [], source: Source = 'modrinth', kind: CatalogKind = instance.loader ? 'mod' : 'resourcepack';
   let active: 'general' | 'catalog' | 'collection' = 'general';
   let request = new AbortController(), detail = 0, fileRead = 0, groupRead = 0, offset = 0, timer = 0, feedbackTimer = 0;
+  let pageRequest: AbortController | undefined;
   let changing = false;
   let downloading: string | null = null;
   let shaderOfferShown = false;
@@ -98,7 +110,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     const key = `${keyOf(choice)}:${target}`;
     let cached = versionCache.get(key);
     if (!cached) {
-      cached = releases(instance, choice.source, choice.kind, choice.project.project_id, target, request.signal);
+      cached = releases(instance, choice.source, choice.kind, choice.project.project_id, target, editorLifetime.signal);
       versionCache.set(key, cached);
       void cached.catch(() => { if (versionCache.get(key) === cached) versionCache.delete(key); });
     }
@@ -254,23 +266,45 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     });
   }
 
-  async function showProject(choice: Choice, pin?: string) {
+  async function showProject(choice: Choice, pin?: string, installed = false) {
     const automatic = automaticVersion(choice);
     const generation = ++detail;
     const current = () => generation === detail && dialog.open;
     find('project-dialog-title').textContent = choice.project.title;
     find('project-dialog-description').textContent = summary(choice.project.description);
     find('project-dialog-source').textContent = `${sources[choice.source]} · ${titles[choice.kind]}`;
-    icon(find('project-dialog-image'), choice.project.icon_url); link(find('project-link'), projectUrl(choice.source, choice.kind, choice.project.slug));
+    const projectLink = find<HTMLAnchorElement>('project-link');
+    const base = projectUrl(choice.source, choice.kind, choice.project.slug || (choice.source === 'modrinth' ? choice.project.project_id : undefined));
+    icon(find('project-dialog-image'), choice.project.icon_url);
+    link(projectLink, base);
     find('project-dialog-target').textContent = choice.kind === 'modpack' ? 'Отдельная сборка' : `Minecraft ${versionLabel(instance)}`;
     find('project-dialog-date').textContent = ''; optional.hidden = true;
-    find('project-dialog-hint').textContent = 'Ищем совместимые версии…';
+    find('project-dialog-hint').textContent = installed ? '' : 'Ищем совместимые версии…';
     versionChoice.onchange = null;
-    versionChoice.hidden = automatic;
+    versionChoice.hidden = installed || automatic;
+    versionField.hidden = versionChoice.hidden;
+    confirm.hidden = installed;
     versionChoice.replaceChildren(); versionChoice.disabled = confirm.disabled = true;
     versionChoice.setAttribute('aria-label', 'Версия проекта');
+    versionLabelText.textContent = 'Версия проекта';
     confirm.querySelector('span')!.textContent = 'Загрузка…';
     if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = projectPage.scrollTop = 0;
+    pageRequest?.abort();
+    pageRequest = new AbortController();
+    const { signal } = pageRequest;
+    void showProjectPage(projectPage, base, async () => {
+      if (choice.source === 'modrinth') {
+        const page = await loadProjectPage(choice.project.project_id, signal);
+        return { body: page.body, format: 'markdown', images: page.gallery };
+      }
+      const page = await invoke<{ slug: string; description: string; screenshots: ProjectImage[] }>('curse_project_page', {
+        id: instance.id, project: Number(choice.project.project_id),
+      });
+      if (!signal.aborted) link(projectLink, projectUrl(choice.source, choice.kind, page.slug));
+      return { body: page.description, format: 'html', images: page.screenshots };
+    }, signal, url => { void invoke('open_project', { url }).catch(error => feedback(String(error))); });
+    if (installed) return;
     try {
       const versions = await options(choice);
       if (!current()) return;
@@ -281,10 +315,11 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
           return;
         }
         find('project-dialog-hint').textContent = 'Для этой версии Minecraft нет файла. Можно создать сборку на другой версии.';
-        const all = choice.source === 'modrinth' ? await releases(instance, choice.source, choice.kind, choice.project.project_id, '', request.signal) : [];
+        const all = choice.source === 'modrinth' ? await releases(instance, choice.source, choice.kind, choice.project.project_id, '', signal) : [];
         if (!current()) return;
         const games = [...new Set(all.flatMap(release => release.games ?? []))];
         versionChoice.setAttribute('aria-label', 'Другая версия Minecraft');
+        versionLabelText.textContent = 'Другая версия Minecraft';
         versionChoice.replaceChildren(...games.map(v => new Option(v, v)));
         versionChoice.disabled = !games.length;
         confirm.querySelector('span')!.textContent = 'Добавить другую версию Minecraft';
@@ -317,7 +352,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
         hint.textContent = choice.kind === 'modpack' ? 'Сборка получит собственную игровую папку и карточку в библиотеке.' : required.length ? `Обязательных зависимостей: ${required.length}. Будут установлены автоматически.` : '';
         if (required.length && choice.source === 'modrinth') {
           try {
-            const names = await loadDependencyNames(required, request.signal);
+            const names = await loadDependencyNames(required, signal);
             if (current() && selected === versionChoice.value) hint.textContent = `Обязательные зависимости: ${names.map((n,i) => n.project?.title ?? required[i].project_id ?? required[i].version_id).join(', ')}.`;
           } catch { /* Installation resolves dependencies independently. */ }
         }
@@ -326,6 +361,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     } catch (error) { if (current()) { find('project-dialog-hint').textContent = String(error); confirm.querySelector('span')!.textContent = 'Повторить'; confirm.disabled = false; confirm.onclick = () => { void showProject(choice); }; } }
   }
   dialog.oncancel = e => { if (changing) e.preventDefault(); };
+  dialog.onclose = () => { if (!dialog.open) pageRequest?.abort(); };
   dialog.querySelector('form')!.onsubmit = e => { if (changing) e.preventDefault(); };
 
   function card(project: Project) {
@@ -349,6 +385,10 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     }
     const open = () => { void showProject(choice, select?.value || undefined); };
     row.querySelector<HTMLButtonElement>('.project-name')!.onclick = open;
+    row.onclick = event => {
+      if ((event.target as Element).closest('a, button, select, label') || doc.getSelection()?.toString()) return;
+      open();
+    };
     const versionButton = row.querySelector<HTMLButtonElement>('.version-button');
     if (versionButton) { versionButton.onclick = open; versionButton.querySelector('span')!.textContent = 'Версия'; }
     const add = row.querySelector<HTMLButtonElement>('.project-action')!;
@@ -464,9 +504,19 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     } catch (error) { if (n === groupRead) categoryList.textContent = String(error); }
   }
 
-  function paintRow(el: HTMLLIElement, name: string, description: string, image?: string | null) {
+  function paintRow(el: HTMLLIElement, name: string, description: string, image?: string | null, open?: () => void) {
     icon(el.querySelector('img')!, image);
-    el.querySelector('strong')!.textContent = name;
+    const title = el.querySelector('strong')!;
+    if (open) {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'project-name';
+      button.textContent = name;
+      button.onclick = open;
+      title.replaceChildren(button);
+    } else {
+      title.textContent = name;
+    }
     const text = el.querySelector<HTMLElement>('.collection-row-description')!;
     text.textContent = text.title = summary(description);
     text.hidden = !description;
@@ -517,6 +567,12 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       const project = f.project, card = project?.card, name = card?.title || fileName;
       const meta = project ? `${sources[project.source]} · ${fileName}` : f.kind === 'mod' ? 'Локальный файл' : titles[f.kind];
       const el = row(name, card?.description ?? '', card?.icon_url, meta), remove = el.querySelector('button')!;
+      function showInstalled(title: string, description: string, icon_url: string | null) {
+        if (!project) return;
+        const choice = { source: project.source, kind: f.kind, project: { project_id: project.id, slug: '', title, description, icon_url } };
+        paintRow(el, title, description, icon_url, () => { void showProject(choice, undefined, true); });
+      }
+      showInstalled(name, card?.description ?? '', card?.icon_url ?? null);
       const toggle = clone<HTMLLabelElement>('mod-toggle-template'), input = toggle.querySelector('input')!;
       input.checked = f.enabled; input.setAttribute('aria-label', `Использовать ${name}`); remove.before(toggle);
       if (f.kind === 'mod') {
@@ -560,7 +616,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
         void legacyCards.get(`${project.source}:${project.id}`)?.then(details => {
           if (!details || !el.isConnected) return;
           const title = details.title || fileName;
-          paintRow(el, title, details.description, details.icon_url);
+          showInstalled(title, details.description, details.icon_url);
           input.setAttribute('aria-label', `Использовать ${title}`);
         });
       }

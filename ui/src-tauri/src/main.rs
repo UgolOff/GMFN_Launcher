@@ -314,12 +314,12 @@ async fn catalog(cached: Option<bool>) -> Reply<Option<Catalog>> {
             let snapshot = mojang.catalog()?;
             (snapshot.catalog, snapshot.refresh_error, false)
         };
-        let filters = lib.state()?.settings.filters;
         let versions = catalog
-            .visible(&filters)
+            .versions
+            .into_iter()
             .map(|v| Version {
-                id: v.id.clone(),
-                kind: v.kind.clone(),
+                id: v.id,
+                kind: v.kind,
             })
             .collect();
         Ok(Some(Catalog {
@@ -460,20 +460,22 @@ async fn set_instance_sort(instance_sort: InstanceSort) -> Reply<LibraryState> {
 #[tauri::command]
 async fn set_settings(
     app: AppHandle,
-    filters: VersionFilters,
     default_memory_mib: NonZeroU32,
     sync_game_options: bool,
     fullscreen: Option<bool>,
     discord_rpc: Option<bool>,
     rename_policy: Option<RenamePolicy>,
+    check_mod_updates: bool,
+    minimize_when_idle: bool,
 ) -> Reply<LibraryState> {
     blocking(move || {
         app.state::<discord::Presence>().sync_settings(|lib| {
             lib.update_settings(|s| {
-                s.filters = filters;
                 s.default_memory_mib = default_memory_mib;
                 s.sync_game_options = sync_game_options;
                 s.fullscreen = fullscreen;
+                s.check_mod_updates = check_mod_updates;
+                s.minimize_when_idle = minimize_when_idle;
                 if let Some(enabled) = discord_rpc {
                     s.discord_rpc = enabled;
                 }
@@ -598,6 +600,10 @@ async fn launch_instance(
             let Some(failure) = error.downcast_ref::<ModFailure>() else {
                 return Err(error);
             };
+            let state = lib.state()?;
+            if !state.instance(id)?.checks_mod_updates(&state.settings) {
+                return Err(error);
+            }
             let report = updates::repair(lib, id, failure, send)
                 .map_err(|e| anyhow::anyhow!("{error:#}\nОшибка подбора версий: {e:#}"))?;
             if report.updates.is_empty() {
@@ -612,6 +618,37 @@ async fn launch_instance(
     .await;
     sessions.lock().unwrap().games.remove(&id);
     result
+}
+
+#[tauri::command]
+fn set_webview_background(window: tauri::WebviewWindow, background: bool) -> Reply<()> {
+    #[cfg(windows)]
+    window
+        .with_webview(move |webview| {
+            use webview2_com::Microsoft::Web::WebView2::Win32::{
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19,
+            };
+            use windows_core::Interface;
+
+            let level = if background {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            };
+            // Older WebView2 runtimes may not expose the memory target.
+            unsafe {
+                if let Ok(core) = webview.controller().CoreWebView2()
+                    && let Ok(core) = core.cast::<ICoreWebView2_19>()
+                {
+                    let _ = core.SetMemoryUsageTargetLevel(level);
+                }
+            }
+        })
+        .map_err(|error| error.to_string())?;
+    #[cfg(not(windows))]
+    let _ = (window, background);
+    Ok(())
 }
 
 #[tauri::command]
@@ -687,6 +724,7 @@ fn main() {
             sharing::trust_mod,
             sharing::startup_pack_link,
             catalog,
+            features::loader_game_versions,
             add_instance,
             import_prism_instance,
             cancel_prism_import,
@@ -694,6 +732,7 @@ fn main() {
             set_filters,
             set_instance_sort,
             set_settings,
+            set_webview_background,
             set_nickname,
             instance_banner,
             set_instance_banner,
@@ -702,6 +741,7 @@ fn main() {
             features::browse_curseforge,
             features::curse_pack_versions,
             features::curse_categories,
+            features::curse_project_page,
             features::install_catalog_pack,
             features::open_project,
             features::curseforge_versions,

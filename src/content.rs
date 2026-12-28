@@ -2,7 +2,7 @@ use crate::catalog::{Artifact, DownloadProgress, copy_and_hash, fetch_verified, 
 use crate::launch::{FileProgress, LaunchProgress};
 use crate::library::{Instance, Library};
 use crate::loaders::LoaderKind;
-use crate::mods::{ContentKind, content_folder, regular_file};
+use crate::mods::{ContentKind, content_folder, content_folder_in, regular_file};
 use crate::remote::{self, allowed_url, identifier, json};
 use crate::services::Service;
 use crate::storage::replace_file;
@@ -22,6 +22,11 @@ pub mod packs;
 pub mod prism;
 pub mod sharing;
 pub mod updates;
+mod transaction;
+
+pub(crate) fn recover_pending(folder: &Path) -> Result<()> {
+    transaction::recover(folder)
+}
 
 use cards::ProjectCard;
 
@@ -1153,7 +1158,6 @@ fn publish_changes(
     changes: &HashMap<String, updates::Current>,
 ) -> Result<Vec<String>> {
     let (instance, _lock) = lib.lock_instance(id)?;
-    let index = instance.join("content.json");
     let mut installed = read_index(&instance)?;
     let mut staged = Vec::new();
     let mut targets = HashMap::<PathBuf, (&str, u64, String)>::new();
@@ -1164,7 +1168,7 @@ fn publish_changes(
             file.kind.status(&file.name) == Some(true),
             "Некорректное имя файла дополнения"
         );
-        let folder = content_folder(lib, id, file.kind, true)?.context("Нет папки дополнений")?;
+        let folder = content_folder_in(lib, &instance, file.kind, true)?.context("Нет папки дополнений")?;
         let key = content_key(file.source, file.kind, &file.project);
         let change = changes.get(&key);
         let mut disabled = false;
@@ -1179,7 +1183,7 @@ fn publish_changes(
                 "{} изменён после проверки. Повторите поиск обновлений",
                 old.file_name
             );
-            originals.push(path);
+            originals.push((path, old.sha512.clone()));
         }
         if let Some(old) = installed.get(&key).map(InstalledFile::name)
             && old != file.name
@@ -1210,7 +1214,7 @@ fn publish_changes(
         if change.is_some() {
             ensure!(
                 !targets.contains_key(&target)
-                    && (!regular_file(&target)? || originals.last() == Some(&target)),
+                    && (!regular_file(&target)? || originals.last().is_some_and(|(path, _)| path == &target)),
                 "Файл {} уже существует",
                 file.name
             );
@@ -1231,7 +1235,7 @@ fn publish_changes(
                 let digest = sharing::verified_copy(cache, &mut tmp, &file.artifact)
                     .with_context(|| format!("Кэш повреждён: {}", file.name))?;
                 tmp.as_file().sync_all()?;
-                staged.push((tmp, target.clone()));
+                staged.push((tmp, target.clone(), digest.clone()));
                 digest
             };
             targets.insert(
@@ -1256,42 +1260,7 @@ fn publish_changes(
         originals.len() == changes.len(),
         "Список обновлений изменился"
     );
-    // Keep old files outside the game until both the downloads and the index are committed.
-    let backup = (!originals.is_empty())
-        .then(|| tempfile::tempdir_in(&instance))
-        .transpose()?;
-    let mut moved = Vec::new();
-    let mut created = Vec::new();
-    let commit = (|| -> Result<()> {
-        if let Some(dir) = &backup {
-            for (i, path) in originals.into_iter().enumerate() {
-                let saved = dir.path().join(i.to_string());
-                fs::rename(&path, &saved)?;
-                moved.push((saved, path));
-            }
-        }
-        for (tmp, target) in staged {
-            tmp.persist_noclobber(&target)?;
-            created.push(target);
-        }
-        replace_file(&index, |out| {
-            Ok(serde_json::to_writer_pretty(out, &installed)?)
-        })
-    })();
-    if let Err(e) = commit {
-        let backup = backup.map(tempfile::TempDir::keep);
-        for path in created {
-            fs::remove_file(path)?;
-        }
-        for (saved, path) in moved {
-            crate::mods::rename_mod(&saved, &path)
-                .with_context(|| format!("Исходный файл сохранён в {}", saved.display()))?;
-        }
-        if let Some(dir) = backup {
-            fs::remove_dir(dir)?;
-        }
-        return Err(e);
-    }
+    transaction::publish(&instance, originals, staged, &installed)?;
     Ok(names)
 }
 

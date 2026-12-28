@@ -343,7 +343,6 @@ fn identify(
     only: &[(ContentKind, &str)],
     report: &mut Report,
     progress: impl Fn(LaunchProgress),
-    skip_mods: bool,
 ) -> Result<Vec<Current>> {
     let id = instance.id;
     let game = lib.game_dir(id)?;
@@ -354,7 +353,7 @@ fn identify(
         ContentKind::Resourcepack,
         ContentKind::Shader,
     ] {
-        if kind == ContentKind::Mod && (skip_mods || instance.loader.is_none()) {
+        if kind == ContentKind::Mod && instance.loader.is_none() {
             continue;
         }
         let Some(folder) = content_folder(lib, id, kind, false)? else {
@@ -485,10 +484,13 @@ pub fn check_with_progress(
     before_launch: bool,
     report_progress: impl Fn(LaunchProgress),
 ) -> Result<Report> {
-    report_progress(LaunchProgress::new("Проверка обновлений дополнений", 0, 0));
     let state = lib.state()?;
     let instance = state.instance(id)?;
     let mut report = Report::default();
+    if before_launch && !instance.checks_mod_updates(&state.settings) {
+        return Ok(report);
+    }
+    report_progress(LaunchProgress::new("Проверка обновлений дополнений", 0, 0));
     let game = lib.game_dir(id)?;
     let index = read_index(game.parent().context("Нет папки сборки")?)?;
     let excluded = |current: &Current| {
@@ -500,14 +502,7 @@ pub fn check_with_progress(
                 is_held(&index, current),
             )
     };
-    let files = identify(
-        lib,
-        instance,
-        &[],
-        &mut report,
-        &report_progress,
-        before_launch && instance.skip_mod_update_check,
-    )?;
+    let files = identify(lib, instance, &[], &mut report, &report_progress)?;
     if files.is_empty() {
         return Ok(report);
     }
@@ -741,7 +736,6 @@ pub fn history(lib: &Library, id: Uuid, file_name: &str) -> Result<History> {
         &[(ContentKind::Mod, file_name)],
         &mut report,
         |_| {},
-        false,
     )?
     .pop()
     .with_context(|| {
@@ -848,7 +842,6 @@ pub fn apply_with_progress(
         &only,
         &mut Report::default(),
         &report_progress,
-        false,
     )?;
     let mut changes = HashMap::new();
     let mut groups = BTreeMap::<_, Vec<_>>::new();

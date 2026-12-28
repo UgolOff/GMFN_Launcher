@@ -1,2 +1,3 @@
 @import '../demo/build-editor/editor.css';
 @import '../demo/build-editor/curseforge.css';
+@import './src/builder/project-page.css';

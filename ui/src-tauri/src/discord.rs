@@ -5,6 +5,7 @@ mod minecraft_window;
 use anyhow::Result;
 use gmfn_launcher::launch::RunningGame;
 use gmfn_launcher::library::{Library, LibraryState};
+use gmfn_launcher::loaders::LoaderKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -76,6 +77,7 @@ impl Drop for Session {
 #[derive(PartialEq)]
 struct Activity {
     details: String,
+    mode: Option<&'static str>,
     started_at: Option<u64>,
 }
 
@@ -88,6 +90,9 @@ impl Activity {
         });
         if let Some(start) = self.started_at {
             payload["timestamps"] = serde_json::json!({ "start": start });
+        }
+        if let Some(mode) = self.mode {
+            payload["state"] = serde_json::json!(mode);
         }
         payload
     }
@@ -129,17 +134,25 @@ async fn publish(
         let activity = match &game {
             Some(game) => {
                 #[cfg(windows)]
-                let details = window.details(game).await;
+                let mode = window.details(game).await;
                 #[cfg(not(windows))]
-                let details: Option<&str> = None;
+                let mode = None;
+                let edition = match game.loader_kind {
+                    Some(LoaderKind::Fabric) => "Fabric",
+                    Some(LoaderKind::Forge) => "Forge",
+                    Some(LoaderKind::Neoforge) => "NeoForge",
+                    Some(LoaderKind::Quilt) => "Quilt",
+                    None => "Minecraft",
+                };
                 Activity {
-                    details: details
-                        .map_or_else(|| format!("Играет в {}", game.version_id), str::to_owned),
+                    details: format!("{edition} {}", game.version_id),
+                    mode,
                     started_at: Some(game.started_at),
                 }
             }
             None => Activity {
                 details: "На главном экране лаунчера".into(),
+                mode: None,
                 started_at: None,
             },
         };

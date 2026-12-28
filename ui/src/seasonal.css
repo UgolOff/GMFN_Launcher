@@ -1,5 +1,5 @@
 /* =========================================================================
-   Сезонное оформление GMFN Launcher 0.1.4.1
+   Сезонное оформление GMFN Launcher
    Перекрывает токены на .launcher (не затирает сохранённые цвета на :root).
    ========================================================================= */
 
@@ -8,6 +8,12 @@
 }
 
 /* Палитры сезонов */
+[data-season="winter"] { --sky-light: #63ffce; }
+[data-season="spring"] { --sky-light: #ffaccf; }
+[data-season="summer"] { --sky-light: #ffe478; }
+[data-season="autumn"] { --sky-light: #ff9949; }
+
+
 .launcher[data-theme-mode='seasonal'][data-season='winter'] {
   --bar: #101a2a;
   --surface: #152235;
@@ -16,7 +22,7 @@
   --titlebar: #284b73;
   --on-titlebar: #ffffff;
   --heading-color: #ffffff;
-  --window-outline: #cfe9ff;
+  --surface-outline-color: #cfe9ff;
   --accent: #9be2ff;
   --on-accent: #091726;
   --highlight: #c8f0ff;
@@ -42,7 +48,7 @@
   --titlebar: #4f3a5b;
   --on-titlebar: #ffffff;
   --heading-color: #ffffff;
-  --window-outline: #f8d4e3;
+  --surface-outline-color: #f8d4e3;
   --accent: #f4a8c4;
   --on-accent: #22101a;
   --highlight: #ffd0e2;
@@ -68,7 +74,7 @@
   --titlebar: #1f5a67;
   --on-titlebar: #ffffff;
   --heading-color: #ffffff;
-  --window-outline: #ffe7a8;
+  --surface-outline-color: #ffe7a8;
   --accent: #ffd166;
   --on-accent: #221704;
   --highlight: #ffe599;
@@ -94,7 +100,7 @@
   --titlebar: #5c3224;
   --on-titlebar: #ffffff;
   --heading-color: #ffffff;
-  --window-outline: #ffcca8;
+  --surface-outline-color: #ffcca8;
   --accent: #f4a261;
   --on-accent: #241105;
   --highlight: #ffc38b;
@@ -114,6 +120,7 @@
 
 /* Применение сезонных поверхностей поверх .launcher-demo */
 .launcher[data-theme-mode='seasonal'] {
+  --haze: color-mix(in srgb, var(--sky-light) 14%, transparent);
   background: var(--season-bg);
 }
 
@@ -127,9 +134,35 @@
   background: var(--bar);
 }
 
+.launcher[data-theme-mode="seasonal"] :is(.panel-card,.demo-account-option,.demo-account-side,.instance-card) {
+  background-image: linear-gradient(125deg, var(--haze), transparent 48%);
+  box-shadow: 0 6px 16px #050c1829;
+}
+.launcher[data-theme-mode="seasonal"] :is(.demo-account-banner,.demo-settings-banner) {
+  box-shadow: inset 0 0 32px var(--haze);
+}
+.launcher[data-theme-mode="seasonal"]:not([data-hover-glow='off']) :is(.panel-card,.demo-account-option,.instance-card):is(:hover,:focus-within):where(:not(#settings-panel *)) {
+  box-shadow: inset 0 0 16px var(--haze), 0 0 18px var(--haze);
+}
+.launcher[data-theme-mode="seasonal"] :is(.library-label,.demo-settings-group,.demo-profiles-heading) h2 {
+  text-shadow: 0 0 18px var(--haze);
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .launcher[data-theme-mode='seasonal'][data-particles='on']
+  :is(.hero-art, .section-art, .demo-account-scene, .card-thumbnail img):not(#settings-panel *) {
+    translate: var(--banner-pan, 0%) 0;
+    transition: translate 420ms ease-out, scale 420ms ease-out, transform 300ms, filter 300ms;
+  }
+
+  .launcher[data-theme-mode='seasonal'][data-particles='on']
+  :is(.hero:hover .hero-art, .instance-card:hover .card-thumbnail img) {
+    scale: 1.05;
+  }
+}
+
 .launcher[data-theme-mode='seasonal'] #play-panel .hero {
   background: var(--season-hero-bg);
-  border: 1px solid color-mix(in srgb, var(--highlight) 20%, var(--demo-divider));
 }
 
 .launcher[data-theme-mode='seasonal'] #play-panel .hero::after {
@@ -138,23 +171,11 @@
 
 .launcher[data-theme-mode='seasonal'] #settings-panel .demo-settings-banner,
 .launcher[data-theme-mode='seasonal'] .demo-account-banner {
-  border-color: color-mix(in srgb, var(--highlight) 26%, var(--demo-divider));
   background: var(--season-settings-bg);
 }
 
 .launcher[data-theme-mode='seasonal'] .instance-card {
   background: var(--season-card-bg);
-}
-
-.launcher[data-theme-mode='seasonal'] .instance-card[aria-pressed='true'] {
-  border-color: var(--highlight);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--highlight) 35%, transparent),
-    0 12px 30px -10px color-mix(in srgb, var(--accent) 26%, transparent);
-}
-
-.launcher[data-theme-mode='seasonal'] .instance-card[aria-pressed='false']:is(:hover, :focus-visible) {
-  border-color: color-mix(in srgb, var(--highlight) 42%, transparent);
 }
 
 .launcher[data-theme-mode='seasonal'] .instance-card[aria-pressed='false']:is(:hover, :focus-visible) .card-title {
@@ -172,7 +193,6 @@
 }
 
 .launcher[data-theme-mode='seasonal'] #settings-form .memory-card {
-  border-color: color-mix(in srgb, var(--border) 85%, #ffffff 10%);
   background: color-mix(in srgb, var(--surface) 88%, #ffffff 6%);
 }
 
@@ -254,7 +274,7 @@
   filter: drop-shadow(0 2px 4px rgb(0 0 0 / .5));
 }
 
-.launcher[data-theme-mode='seasonal'][data-season='winter'] .brand-ornament.orn-winter,
+.launcher[data-theme-mode='seasonal'][data-season='winter'][data-hats='on'] .brand-ornament.orn-winter,
 .launcher[data-theme-mode='seasonal'][data-season='spring'] .brand-ornament.orn-spring,
 .launcher[data-theme-mode='seasonal'][data-season='summer'] .brand-ornament.orn-summer,
 .launcher[data-theme-mode='seasonal'][data-season='autumn'] .brand-ornament.orn-autumn {
@@ -359,23 +379,6 @@
 /* =========================================================================
    ДЕКОР ШАПКИ «ИГРАТЬ», КНОПКИ ЗАПУСКА, КАРТОЧЕК И ШЕСТЕРЁНКИ НАСТРОЕК
    ========================================================================= */
-.hero-season-decor {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  display: none;
-}
-
-.launcher[data-theme-mode='seasonal'][data-season='winter'] .hero-season-decor.decor-winter,
-.launcher[data-theme-mode='seasonal'][data-season='spring'] .hero-season-decor.decor-spring,
-.launcher[data-theme-mode='seasonal'][data-season='summer'] .hero-season-decor.decor-summer,
-.launcher[data-theme-mode='seasonal'][data-season='autumn'] .hero-season-decor.decor-autumn {
-  display: block;
-}
-
 .launcher[data-theme-mode='seasonal'] #play-panel .hero-copy {
   position: relative;
   z-index: 1;
@@ -428,7 +431,7 @@
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5));
 }
 
-.launcher[data-theme-mode='seasonal'][data-season='winter'] #play-panel:not([data-layout='compact']) .instance-card[aria-pressed='true'] .card-santa-hat {
+.launcher[data-theme-mode='seasonal'][data-season='winter'][data-hats='on'] #play-panel:not([data-layout='compact']) .instance-card[aria-pressed='true'] .card-santa-hat {
   display: block;
 }
 
@@ -445,7 +448,7 @@
   filter: drop-shadow(0 5px 8px rgb(0 0 0 / .5));
 }
 
-.launcher[data-theme-mode='seasonal'][data-season='winter'] .gear-santa-hat {
+.launcher[data-theme-mode='seasonal'][data-season='winter'][data-hats='on'] .gear-santa-hat {
   display: block;
 }
 
@@ -613,6 +616,10 @@
 .season-dot-spring { background: #f4a8c4; }
 .season-dot-summer { background: #ffd166; }
 .season-dot-autumn { background: #f4a261; }
+
+#winter-hats-option[hidden] { display: none; }
+#winter-hats-option { display: flex; margin-bottom: 10px; }
+#winter-hats { accent-color: var(--accent); width: 17px; height: 17px; }
 
 .seasonal-toggle-option {
   display: inline-flex;

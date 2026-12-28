@@ -102,8 +102,9 @@ pub fn toggle_file(
     let was_enabled = kind
         .status(name)
         .context("Некорректное имя файла дополнения")?;
-    let mods = content_folder(library, id, kind, false)?.context("Папка дополнений не найдена")?;
-    let (_, _lock) = library.lock_instance(id)?;
+    let (instance, _lock) = library.lock_instance(id)?;
+    let mods = content_folder_in(library, &instance, kind, false)?
+        .context("Папка дополнений не найдена")?;
     let file_name = match (was_enabled, enabled) {
         (true, false) => format!("{name}{DISABLED_SUFFIX}"),
         (false, true) => name.strip_suffix(DISABLED_SUFFIX).unwrap().to_owned(),
@@ -131,10 +132,10 @@ pub fn toggle_file(
 pub fn remove_file(library: &Library, id: Uuid, kind: ContentKind, name: &str) -> Result<()> {
     kind.status(name)
         .context("Некорректное имя файла дополнения")?;
-    let Some(folder) = content_folder(library, id, kind, false)? else {
+    let (instance, _lock) = library.lock_instance(id)?;
+    let Some(folder) = content_folder_in(library, &instance, kind, false)? else {
         return Ok(());
     };
-    let (_, _lock) = library.lock_instance(id)?;
     let path = folder.join(name);
     if regular_file(&path)? {
         fs::remove_file(path)?;
@@ -149,6 +150,18 @@ pub(crate) fn content_folder(
     create: bool,
 ) -> Result<Option<PathBuf>> {
     let game = library.game_dir(id)?;
+    content_folder_in(library, game.parent().context("Нет папки сборки")?, kind, create)
+}
+
+/// Resolve content relative to the instance returned together with its launch lock.
+/// Mutating callers must never resolve the UUID again after acquiring the lock.
+pub(crate) fn content_folder_in(
+    library: &Library,
+    instance: &Path,
+    kind: ContentKind,
+    create: bool,
+) -> Result<Option<PathBuf>> {
+    let game = instance.join("game");
     let path = game.join(kind.folder());
     if create {
         checked_directory(library, &game)?;

@@ -7,6 +7,7 @@ use gmfn_launcher::content::updates;
 use gmfn_launcher::content::{self, CurseVersions, DraftItem, Project, Source};
 use gmfn_launcher::launch::LaunchProgress;
 use gmfn_launcher::library::{Library, LibraryState};
+use gmfn_launcher::loaders::{self, LoaderKind};
 use gmfn_launcher::mods::{self, ContentKind, ModFile};
 use gmfn_launcher::wardrobe::{self, Model, SavedSkin, Wardrobe};
 use std::collections::HashMap;
@@ -18,6 +19,11 @@ use std::sync::{
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
+
+#[tauri::command]
+pub async fn loader_game_versions(loader: LoaderKind) -> Reply<Vec<String>> {
+    super::blocking(move || loaders::supported_games(loader)).await
+}
 
 #[tauri::command]
 pub async fn content_search(
@@ -61,6 +67,10 @@ pub async fn curse_categories(id: Uuid, kind: Option<ContentKind>) -> Reply<Resp
         ))
     })
     .await
+}
+#[tauri::command]
+pub async fn curse_project_page(id: Uuid, project: u64) -> Reply<packs::CurseProjectPage> {
+    worker(move |lib| packs::curse_project_page(lib, id, project)).await
 }
 #[tauri::command]
 pub async fn install_catalog_pack(

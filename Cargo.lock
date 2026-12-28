@@ -1570,7 +1570,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "gmfn-desktop"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1585,6 +1585,8 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
  "winreg",
 ]
@@ -1601,6 +1603,7 @@ dependencies = [
  "getrandom 0.3.4",
  "httpdate",
  "keyring",
+ "libc",
  "md-5",
  "object",
  "png",
@@ -1617,6 +1620,7 @@ dependencies = [
  "tiny_http",
  "toml",
  "uuid",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

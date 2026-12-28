@@ -1,5 +1,6 @@
 use anyhow::Result;
 use gmfn_launcher::catalog::{CatalogEntry, Mojang, VersionCatalog, VersionFilters};
+use gmfn_launcher::content::updates::check_with_progress;
 use gmfn_launcher::library::{BannerKind, InstanceSort, Library, NameConflict, RenamePolicy};
 use gmfn_launcher::mods;
 use gmfn_launcher::wardrobe::{self, Model};
@@ -53,6 +54,36 @@ fn catalog_filters_are_independent_and_do_not_hide_added_instances() -> Result<(
         assert_eq!(ids.contains(&"a"), mask & 4 != 0);
         assert_eq!(state.instance(beta.id)?.version_id, "b");
     }
+    Ok(())
+}
+
+#[test]
+fn automatic_update_checks_use_the_creation_default_and_allow_per_instance_changes() -> Result<()> {
+    let dir = tempdir()?;
+    let lib = Library::open(dir.path())?;
+    let version = entry("1.21.4", "release");
+    let first = lib.add_instance(&version, Some("Первая"))?;
+    lib.update_settings(|settings| settings.check_mod_updates = true)?;
+    let second = lib.add_instance(&version, Some("Вторая"))?;
+    let state = lib.state()?;
+    assert!(!state.instance(first.id)?.checks_mod_updates(&state.settings));
+    assert!(state.instance(second.id)?.checks_mod_updates(&state.settings));
+
+    lib.set_mod_update_check(first.id, true)?;
+    lib.set_mod_update_check(second.id, false)?;
+    lib.update_settings(|settings| settings.check_mod_updates = false)?;
+    let reopened = Library::open(dir.path())?;
+    let state = reopened.state()?;
+    assert!(state.instance(first.id)?.checks_mod_updates(&state.settings));
+    assert!(!state.instance(second.id)?.checks_mod_updates(&state.settings));
+
+    let report = check_with_progress(&reopened, second.id, true, |_| {
+        panic!("Автоматическая проверка выключена")
+    })?;
+    assert!(report.updates.is_empty());
+    let manual_check_started = std::cell::Cell::new(false);
+    check_with_progress(&reopened, second.id, false, |_| manual_check_started.set(true))?;
+    assert!(manual_check_started.get());
     Ok(())
 }
 
@@ -290,6 +321,105 @@ fn invalid_edits_leave_existing_profile_and_files_intact() -> Result<()> {
 }
 
 #[test]
+fn concurrent_rename_and_mod_mutation_use_the_same_instance_directory() -> Result<()> {
+    use std::sync::Barrier;
+
+    let dir = tempdir()?;
+    let lib = Library::open(dir.path())?;
+    let id = lib
+        .add_instance(&entry("1.21.4", "release"), Some("Race profile"))?
+        .id;
+    fs::create_dir(lib.game_dir(id)?.join("mods"))?;
+
+    for round in 0..12 {
+        let old = lib.game_dir(id)?;
+        let name = format!("race-{round}.jar");
+        fs::write(old.join("mods").join(&name), name.as_bytes())?;
+        let barrier = Barrier::new(2);
+        let renamed = thread::scope(|scope| -> Result<bool> {
+            let mutation = scope.spawn(|| {
+                barrier.wait();
+                if round % 2 == 0 {
+                    mods::set_enabled(&lib, id, &name, false).map(|_| ())
+                } else {
+                    mods::remove_file(&lib, id, mods::ContentKind::Mod, &name)
+                }
+            });
+            barrier.wait();
+            // The folder rename may legitimately be rejected if mutation already holds launch.lock.
+            let renamed = lib.rename_with_folder(id, &format!("Race profile {round}"), true).is_ok();
+            mutation.join().expect("mod mutation panicked")?;
+            Ok(renamed)
+        })?;
+        let current = lib.game_dir(id)?;
+        assert_eq!(current != old, renamed);
+        let mods = current.join("mods");
+        assert!(!mods.join(&name).exists());
+        if round % 2 == 0 {
+            assert_eq!(fs::read(mods.join(format!("{name}.disabled")))?, name.as_bytes());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn failed_rename_commit_restores_original_instance_directory() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let dir = tempdir()?;
+    let lib = Library::open(dir.path())?;
+    let id = lib
+        .add_instance(&entry("1.21.4", "release"), Some("Original"))?
+        .id;
+    let old = lib.game_dir(id)?;
+    fs::create_dir(old.join("mods"))?;
+    fs::write(old.join("mods/sample.jar"), b"keep")?;
+
+    // Allow state reads but deny deletion/replacement of the existing JSON during commit.
+    let metadata = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(lib.root().join("library.json"))?;
+    assert!(lib.rename_with_folder(id, "Renamed", true).is_err());
+    drop(metadata);
+    assert_eq!(lib.game_dir(id)?, old);
+    assert_eq!(fs::read(old.join("mods/sample.jar"))?, b"keep");
+    assert!(!lib.root().join("instances/Renamed").exists());
+    Ok(())
+}
+
+#[test]
+fn renamed_instance_mod_operations_never_touch_a_reused_folder() -> Result<()> {
+    let dir = tempdir()?;
+    let lib = Library::open(dir.path())?;
+    let version = entry("1.21.4", "release");
+    let id = lib.add_instance(&version, Some("Old folder"))?.id;
+    let old = lib.game_dir(id)?;
+    let old_mods = old.join("mods");
+    fs::create_dir(&old_mods)?;
+    fs::write(old_mods.join("sample.jar"), b"original")?;
+
+    lib.rename_with_folder(id, "New folder", true)?;
+    let current = lib.game_dir(id)?;
+    assert_ne!(old, current);
+    let second = lib.add_instance(&version, Some("Old folder"))?.id;
+    assert_eq!(lib.game_dir(second)?, old);
+    fs::create_dir(&old_mods)?;
+    fs::write(old_mods.join("sample.jar"), b"second profile")?;
+
+    let disabled = mods::set_enabled(&lib, id, "sample.jar", false)?;
+    assert_eq!(fs::read(current.join("mods").join(&disabled.file_name))?, b"original");
+    assert_eq!(fs::read(old_mods.join("sample.jar"))?, b"second profile");
+    assert!(!old_mods.join(&disabled.file_name).exists());
+
+    mods::remove_file(&lib, id, mods::ContentKind::Mod, &disabled.file_name)?;
+    assert!(!current.join("mods").join(&disabled.file_name).exists());
+    assert_eq!(fs::read(old_mods.join("sample.jar"))?, b"second profile");
+    Ok(())
+}
+
+#[test]
 fn toggling_one_instances_mod_preserves_files_and_respects_the_launch_lock() -> Result<()> {
     let dir = tempdir()?;
     let lib = Library::open(dir.path())?;
@@ -331,6 +461,9 @@ fn toggling_one_instances_mod_preserves_files_and_respects_the_launch_lock() -> 
         .open(game.parent().unwrap().join("launch.lock"))?;
     lock.lock()?;
     assert!(mods::set_enabled(&lib, first, &disabled.file_name, true).is_err());
+    // Even an absent content folder must check the launch lock before returning.
+    assert!(mods::remove_file(&lib, first, mods::ContentKind::Resourcepack, "missing.zip").is_err());
+    assert!(mods::remove_file(&lib, first, mods::ContentKind::Mod, &disabled.file_name).is_err());
     drop(lock);
     assert!(mods::set_enabled(&lib, first, &disabled.file_name, true)?.enabled);
     assert_eq!(fs::read(folder.join("Карта.JAR"))?, b"mod contents");

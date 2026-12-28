@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -65,6 +65,7 @@ pub fn launch_controlled(
 pub struct RunningGame {
     pub pid: u32,
     pub version_id: String,
+    pub loader_kind: Option<crate::loaders::LoaderKind>,
     pub game_dir: PathBuf,
     pub started_at: u64,
     assets: Assets,
@@ -415,6 +416,7 @@ pub fn launch_with_session<T>(
     let session = on_started(RunningGame {
         pid: child.id(),
         version_id: instance.version_id.clone(),
+        loader_kind: instance.loader.as_ref().map(|loader| loader.kind),
         game_dir: game,
         started_at: launched_at / 1000,
         assets,
@@ -434,42 +436,55 @@ pub fn launch_with_session<T>(
         Ok(())
     });
     report(LaunchProgress::new("Minecraft запущен", 0, 0));
+    let game_exited = AtomicBool::new(false);
     let (status, stopped) = std::thread::scope(|scope| -> Result<_> {
+        // Even a wait/kill error or unwind must let the scoped readers finish.
+        let _signal = DrainOnDrop(&game_exited);
+        let exited = &game_exited;
         let logs = if let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take())
         {
             let error_log = output.try_clone()?;
             Some((
-                scope.spawn(move || redact_log(stdout, output, token)),
-                scope.spawn(move || redact_log(stderr, error_log, token)),
+                scope.spawn(move || redact_pipe(stdout, output, token, exited)),
+                scope.spawn(move || redact_pipe(stderr, error_log, token, exited)),
             ))
         } else {
             None
         };
-        let mut stopped = false;
-        let status = if let Some(stop) = stop {
-            loop {
-                if let Some(status) = child.try_wait()? {
-                    break status;
+        let waited = (|| -> Result<_> {
+            let mut stopped = false;
+            let status = if let Some(stop) = stop {
+                loop {
+                    if let Some(status) = child.try_wait()? {
+                        break status;
+                    }
+                    if stop.load(Ordering::Relaxed) {
+                        child.kill()?;
+                        stopped = true;
+                        break child.wait()?;
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
                 }
-                if stop.load(Ordering::Relaxed) {
-                    child.kill()?;
-                    stopped = true;
-                    break child.wait()?;
-                }
-                std::thread::sleep(Duration::from_millis(200));
-            }
-        } else {
-            child.wait()?
-        };
+            } else {
+                child.wait()?
+            };
+            Ok((status, stopped))
+        })();
+        game_exited.store(true, Ordering::Release);
         drop(session);
-        if let Some((stdout, stderr)) = logs {
-            for reader in [stdout, stderr] {
-                reader
-                    .join()
-                    .map_err(|_| anyhow::anyhow!("Ошибка чтения журнала Minecraft"))??;
+        let drained = (|| -> Result<()> {
+            if let Some((stdout, stderr)) = logs {
+                for reader in [stdout, stderr] {
+                    reader
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("Ошибка чтения журнала Minecraft"))??;
+                }
             }
-        }
-        Ok((status, stopped))
+            Ok(())
+        })();
+        let outcome = waited?;
+        drained?;
+        Ok(outcome)
     })?;
     let activity = recorded.and_then(|()| {
         library.update(|state| {
@@ -573,15 +588,176 @@ fn incompatibility_diagnostics(
     result
 }
 
-fn redact_log(input: impl Read, mut output: impl Write, token: &str) -> std::io::Result<()> {
-    for line in BufReader::new(input).split(b'\n') {
-        writeln!(
-            output,
-            "{}",
-            String::from_utf8_lossy(&line?).replace(token, "[скрыто]")
-        )?;
+struct DrainOnDrop<'a>(&'a AtomicBool);
+impl Drop for DrainOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
     }
-    Ok(())
+}
+
+enum PipeRead {
+    Ready(usize),
+    Pending,
+    Retry,
+    Eof,
+}
+
+trait LogPipe {
+    /// Only read when a pipe has buffered data or EOF; never wait for the next writer.
+    fn read_available(&mut self, buffer: &mut [u8]) -> io::Result<PipeRead>;
+}
+
+fn read_ready(input: &mut impl Read, buffer: &mut [u8]) -> io::Result<PipeRead> {
+    match input.read(buffer) {
+        Ok(0) => Ok(PipeRead::Eof),
+        Ok(n) => Ok(PipeRead::Ready(n)),
+        Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(PipeRead::Retry),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(PipeRead::Pending),
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(PipeRead::Eof),
+        Err(error) => Err(error),
+    }
+}
+
+#[cfg(windows)]
+impl<T: Read + std::os::windows::io::AsRawHandle> LogPipe for T {
+    fn read_available(&mut self, buffer: &mut [u8]) -> io::Result<PipeRead> {
+        use windows_sys::Win32::Foundation::{ERROR_BROKEN_PIPE, ERROR_PIPE_NOT_CONNECTED};
+        use windows_sys::Win32::System::Pipes::PeekNamedPipe;
+        let mut available = 0u32;
+        // This is the unique reader of the anonymous child pipe. Reading at most the
+        // reported bytes cannot block waiting for a descendant to produce more data.
+        let ok = unsafe {
+            PeekNamedPipe(
+                self.as_raw_handle(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut available,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error().is_some_and(|code| {
+                code == ERROR_BROKEN_PIPE as i32 || code == ERROR_PIPE_NOT_CONNECTED as i32
+            }) {
+                return Ok(PipeRead::Eof);
+            }
+            return Err(error);
+        }
+        if available == 0 {
+            return Ok(PipeRead::Pending);
+        }
+        let count = buffer.len().min(available as usize);
+        read_ready(self, &mut buffer[..count])
+    }
+}
+
+#[cfg(unix)]
+impl<T: Read + std::os::fd::AsRawFd> LogPipe for T {
+    fn read_available(&mut self, buffer: &mut [u8]) -> io::Result<PipeRead> {
+        let mut descriptor = libc::pollfd {
+            fd: self.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let ready = unsafe { libc::poll(&mut descriptor, 1, 0) };
+        if ready < 0 {
+            let error = io::Error::last_os_error();
+            return if error.kind() == io::ErrorKind::Interrupted {
+                Ok(PipeRead::Retry)
+            } else {
+                Err(error)
+            };
+        }
+        if ready == 0 {
+            return Ok(PipeRead::Pending);
+        }
+        if descriptor.revents & libc::POLLNVAL != 0 {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid log pipe"));
+        }
+        read_ready(self, buffer)
+    }
+}
+
+struct RedactingLines<'a, W> {
+    pending: Vec<u8>,
+    output: W,
+    token: &'a str,
+}
+
+impl<'a, W: Write> RedactingLines<'a, W> {
+    fn new(output: W, token: &'a str) -> Self {
+        Self { pending: Vec::new(), output, token }
+    }
+    fn emit(&mut self) -> io::Result<()> {
+        writeln!(
+            self.output,
+            "{}",
+            String::from_utf8_lossy(&self.pending).replace(self.token, "[скрыто]")
+        )?;
+        self.pending.clear();
+        Ok(())
+    }
+    fn feed(&mut self, bytes: &[u8]) -> io::Result<()> {
+        for segment in bytes.split_inclusive(|&byte| byte == b'\n') {
+            if segment.ends_with(b"\n") {
+                self.pending.extend_from_slice(&segment[..segment.len() - 1]);
+                self.emit()?;
+            } else {
+                self.pending.extend_from_slice(segment);
+            }
+        }
+        Ok(())
+    }
+    fn finish(mut self) -> io::Result<()> {
+        if !self.pending.is_empty() {
+            self.emit()?;
+        }
+        Ok(())
+    }
+}
+
+fn redact_pipe(
+    mut input: impl LogPipe,
+    output: impl Write,
+    token: &str,
+    game_exited: &AtomicBool,
+) -> io::Result<()> {
+    const IDLE: Duration = Duration::from_millis(20);
+    const DRAIN_LIMIT: Duration = Duration::from_millis(500);
+    let mut redactor = RedactingLines::new(output, token);
+    let mut buffer = [0u8; 8192];
+    let mut deadline = None;
+    loop {
+        if game_exited.load(Ordering::Acquire) {
+            let deadline = *deadline.get_or_insert_with(|| Instant::now() + DRAIN_LIMIT);
+            if Instant::now() >= deadline {
+                break;
+            }
+        }
+        match input.read_available(&mut buffer)? {
+            PipeRead::Ready(n) => redactor.feed(&buffer[..n])?,
+            PipeRead::Retry => continue,
+            PipeRead::Eof => break,
+            PipeRead::Pending if deadline.is_some() => break,
+            PipeRead::Pending => std::thread::sleep(IDLE),
+        }
+    }
+    redactor.finish()
+}
+
+#[cfg(test)]
+fn redact_log(mut input: impl Read, output: impl Write, token: &str) -> io::Result<()> {
+    let mut redactor = RedactingLines::new(output, token);
+    let mut buffer = [0u8; 8192];
+    loop {
+        let count = input.read(&mut buffer)?;
+        if count == 0 {
+            return redactor.finish();
+        }
+        redactor.feed(&buffer[..count])?;
+    }
 }
 
 fn arguments<'a>(
@@ -647,6 +823,40 @@ fn expand(mut template: &str, vars: &HashMap<&str, OsString>) -> Result<OsString
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn log_drain_finishes_with_an_inherited_writer_still_open() -> Result<()> {
+        let (reader, mut inherited_writer) = std::io::pipe()?;
+        inherited_writer.write_all(b"first example-secret\nlast example-secret")?;
+        let (send, receive) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let mut output = Vec::new();
+            let exited = AtomicBool::new(true);
+            let result = redact_pipe(reader, &mut output, "example-secret", &exited)
+                .map(|()| output);
+            let _ = send.send(result);
+        });
+        // A still-open descendant must not be required to close its writer. If broken,
+        // close the test pipe before joining so the regression fails rather than hangs.
+        let drained = receive.recv_timeout(Duration::from_secs(3));
+        drop(inherited_writer);
+        worker.join().map_err(|_| anyhow::anyhow!("log reader panicked"))?;
+        let output = String::from_utf8(drained.context("log drain waited for inherited writer")??)?;
+        assert_eq!(output, "first [скрыто]\nlast [скрыто]\n");
+        Ok(())
+    }
+
+    #[test]
+    fn log_redaction_spans_reads_and_final_partial_line() -> Result<()> {
+        let mut output = Vec::new();
+        let mut redactor = RedactingLines::new(&mut output, "example-secret");
+        redactor.feed(b"normal\nexample-")?;
+        redactor.feed(b"secret\nlast example-")?;
+        redactor.feed(b"secret")?;
+        redactor.finish()?;
+        assert_eq!(String::from_utf8(output)?, "normal\n[скрыто]\nlast [скрыто]\n");
+        Ok(())
+    }
 
     #[test]
     fn diagnostics_ignore_old_latest_log() -> Result<()> {

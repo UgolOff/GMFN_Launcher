@@ -1,0 +1,16 @@
+.season-preview-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 4;
+  font-size: 13px;
+}
+.season-preview-tools select {
+  font: inherit;
+  color: white;
+  padding: 5px;
+  background: var(--bar);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}

@@ -78,7 +78,8 @@ try {
         $embeddedBootstrapper = Join-Path $staging 'MicrosoftEdgeWebview2Setup.exe'
         if (Test-Path -LiteralPath $embeddedBootstrapper) { Remove-Item -LiteralPath $embeddedBootstrapper }
 
-        Copy-Item -LiteralPath '.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'release-version.txt' -Destination $sources
+        Copy-Item -LiteralPath '.gitignore', 'Cargo.toml', 'Cargo.lock', 'release-version.txt' -Destination $sources
+        if (Test-Path -LiteralPath 'AGENTS.md' -PathType Leaf) { Copy-Item -LiteralPath 'AGENTS.md' -Destination $sources }
         Get-ChildItem -File -Filter '*.bbmodel' | Copy-Item -Destination $sources
         foreach ($directory in '.cargo', 'assets', 'demo', 'installer', 'scripts', 'src', 'tests', 'ui', 'updater') {
             & robocopy.exe (Join-Path $root $directory) (Join-Path $sources $directory) /E /XJ /R:0 /W:0 `

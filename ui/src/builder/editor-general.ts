@@ -46,6 +46,7 @@ export function connectGeneral(frame: HTMLIFrameElement, instance: PlayInstance,
     }));
   }
   function sync() {
+    if (!updateCheck.disabled) updateCheck.checked = getModUpdateCheck();
     doc.getElementById('pack-name')!.textContent = doc.getElementById('overview-name')!.textContent = frame.dataset.name!;
     const art = document.querySelector<HTMLImageElement>(`[data-instance-id="${instance.id}"] .card-thumbnail img`)?.src;
     banner.hidden = !art; if (art) banner.src = art; else banner.removeAttribute('src');

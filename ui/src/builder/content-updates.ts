@@ -158,7 +158,7 @@ export async function rollbackMod(doc: Document, id: string, fileName: string, n
   dialog.className = 'mod-rollback';
   dialog.setAttribute('aria-label', 'Откат версии мода');
   dialog.innerHTML = `<form method="dialog"><h2>Откат версии мода</h2><p></p>
-    <select aria-label="Предыдущая версия" hidden></select><p role="status">Ищем совместимые версии…</p>
+    <select class="project-version-select" aria-label="Предыдущая версия" hidden></select><p role="status">Ищем совместимые версии…</p>
     <div class="dialog-actions"><button class="secondary">Отмена</button>
     <button class="action" type="button" disabled>Откатить</button></div></form>`;
   const [cancel, save] = dialog.querySelectorAll('button');

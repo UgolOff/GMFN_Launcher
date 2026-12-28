@@ -151,19 +151,22 @@ export function mountPackDialog(root: HTMLElement, actions: PackActions, onImpor
 }
 
 export function mountSharing(root: HTMLElement, install: (link: string, localFiles: string[]) => Promise<void>, onImportBack?: (restoreFocus?: boolean) => void) {
+  const catalog = root.querySelector<HTMLDialogElement>('#catalog-dialog')!;
+  const form = root.querySelector<HTMLElement>('#pack-form')!;
+  const packDialog = root.querySelector<HTMLDialogElement>('#pack-dialog')!;
   const sharing = mountPackDialog(root, {
     preview: link => invoke('preview_pack', { link }),
     exportLink: id => invoke<SharedPack>('share_pack', { id }),
     async install(link, _pack, localFiles) {
       await install(link, localFiles);
-      root.querySelector<HTMLDialogElement>('#catalog-dialog')!.close();
+      catalog.close();
       dialogFocusAfterImport();
     },
     pickFiles: () => invoke('pick_pack_files'),
   }, onImportBack);
   function dialogFocusAfterImport() {
     const focusCard = () => root.querySelector<HTMLButtonElement>('.instance-card[aria-pressed=true]')?.focus();
-    if (root.querySelector('#pack-form')!.closest('#pack-dialog')) root.querySelector('#pack-dialog')!.addEventListener('close', focusCard, { once: true });
+    if (packDialog.contains(form)) packDialog.addEventListener('close', focusCard, { once: true });
     else focusCard();
   }
   const open = root.querySelector<HTMLButtonElement>('#import-pack')!;

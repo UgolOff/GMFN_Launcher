@@ -124,7 +124,7 @@
 .builder-general .memory-card { background: var(--demo-card); }
 .builder-general .memory-inherit { margin-top: 12px; }
 .builder-layout { display: grid; height: 100%; grid-template-columns: 204px minmax(0, 1fr); }
-.builder-categories, .builder-results-scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: #46566c transparent; }
+.builder-categories, .builder-results-scroll { overflow: auto; }
 .builder-sidebar { display: flex; flex-direction: column; min-height: 0; padding: 15px 12px; border-right: 1px solid var(--demo-border); background: #1c232d; }
 .builder-sidebar h3, .builder-categories summary { margin: 0 4px 8px; font-size: 13px; font-weight: 700; }
 .builder-sources { display: grid; flex: none; gap: 5px; }

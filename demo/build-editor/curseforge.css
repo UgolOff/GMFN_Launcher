@@ -39,7 +39,7 @@ body[data-source='curseforge'] :is(.filters, .results, #project-dialog) {
 [data-source='curseforge'] #cf-minecraft-version { width: 100%; min-height: 34px; margin-bottom: 8px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 2px; background: #262626; font-size: 12px; }
 [data-source='curseforge'] #result-count { grid-area: count; padding: 0; background: none; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
-.cf-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 88px; margin-bottom: 8px; padding: 2px; overflow: auto; scrollbar-width: thin; }
+.cf-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 88px; margin-bottom: 8px; padding: 2px; overflow: auto; }
 .cf-chips:empty { display: none; }
 .cf-chip { max-width: 100%; padding: 3px 8px; border: 1px solid #393939; border-radius: 2px; background: #262626; color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
 button.cf-chip:hover { border-color: #737373; background: #343434; }
@@ -48,7 +48,7 @@ button.cf-chip:hover { border-color: #737373; background: #343434; }
 [data-source='curseforge'] #sort { flex: 1; min-width: 0; min-height: 34px; padding: 0 4px; border: 1px solid var(--border); border-radius: 2px; background: #262626; color: var(--text); font-size: 13px; }
 [data-source='curseforge'] .filters { overflow-wrap: anywhere; }
 
-[data-source='curseforge'] .results-scroll { padding: 2px 18px 16px; scrollbar-color: #555 transparent; }
+[data-source='curseforge'] .results-scroll { padding: 2px 18px 16px; }
 [data-source='curseforge'] .project-list { gap: 10px; }
 .cf-project { display: block; padding: 0; border-color: transparent; border-radius: 2px; }
 .cf-project:hover, .cf-project:focus-within { border-color: #494949; }
