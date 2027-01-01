@@ -1,6 +1,6 @@
 [package]
 name = "gmfn-desktop"
-version = "0.1.8"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 publish = false
@@ -9,6 +9,7 @@ publish = false
 tauri-build = "2.8"
 
 [dependencies]
+zip = { version = "4", default-features = false, features = ["deflate"] }
 anyhow = "1"
 futures-util = { version = "0.3", default-features = false }
 gmfn-launcher = { path = "../.." }
@@ -25,7 +26,7 @@ uuid = { version = "1", features = ["serde"] }
 webview2-com = "0.39"
 windows-core = "0.62"
 winreg = "0.56"
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
 gmfn-updater = { path = "../../updater" }

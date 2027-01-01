@@ -87,8 +87,14 @@ export function mountSettingsBanner(banner: HTMLElement) {
   const rightAngle = 14;
   const satAngle = meshedAngle(mainAngle, mainSpec.teeth, satSpec.teeth, thetaLeft);
   const mdAngle = meshedAngle(rightAngle, lg.teeth, md.teeth, thetaRight);
-  mainGear.style.transform = `rotate(${mainAngle}deg)`;
-  satGear.style.transform = `rotate(${satAngle}deg)`;
-  rightGearLg.setAttribute('transform', `rotate(${rightAngle} ${lg.cx} ${lg.cy})`);
-  rightGearMd.setAttribute('transform', `rotate(${mdAngle} ${md.cx} ${md.cy})`);
+  function spin(gear: SVGElement, spec: GearSpec, angle: number, reverse = false) {
+    gear.style.transformOrigin = gear instanceof SVGSVGElement ? 'center' : `${spec.cx}px ${spec.cy}px`;
+    gear.style.transform = `rotate(${angle}deg)`;
+    gear.style.animationDuration = `${spec.teeth * 2}s`;
+    gear.style.animationDirection = reverse ? 'reverse' : 'normal';
+  }
+  spin(mainGear, mainSpec, mainAngle);
+  spin(satGear, satSpec, satAngle, true);
+  spin(rightGearLg, lg, rightAngle, true);
+  spin(rightGearMd, md, mdAngle);
 }

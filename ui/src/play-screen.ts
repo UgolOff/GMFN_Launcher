@@ -1,4 +1,4 @@
-import { loadVanillaArtwork, loadVanillaBanner, type VanillaArtwork } from './vanilla-artwork';
+import { loadBedrockArtwork, loadVanillaArtwork, loadVanillaBanner, type VanillaArtwork } from './vanilla-artwork';
 
 export type PlayInstance = {
   id: string;
@@ -12,6 +12,8 @@ export type PlayInstance = {
 };
 
 export type PlayState = {
+  bedrock?: boolean;
+  preview?: boolean;
   instances: readonly PlayInstance[];
   selectedInstance: string | null;
   launchBusy?: boolean;
@@ -24,6 +26,8 @@ export function versionLabel(instance: PlayInstance) {
 }
 
 type PlayActions = {
+  loadBedrockBanner?: () => Promise<string>;
+  launchBedrock?: () => void;
   selectInstance: (id: string) => void;
   launchInstance: (id: string) => void;
   addVersion: () => void;
@@ -72,11 +76,13 @@ export function mountPlayScreen(root: HTMLElement, actions: PlayActions) {
   let selected: PlayInstance | undefined;
   let vanillaArtwork = new Map<string, VanillaArtwork>();
   const vanillaBanners = new Map<string, string | undefined>();
+  let bedrockArtwork: Promise<{ banner?: string } | undefined> | undefined;
   let artworkRequested = false;
 
   root.querySelector('#add-version')!.addEventListener('click', actions.addVersion);
   launch.addEventListener('click', () => {
-    if (selected) actions.launchInstance(selected.id);
+    if (state.bedrock) actions.launchBedrock?.();
+    else if (selected) actions.launchInstance(selected.id);
   });
   edit?.addEventListener('click', () => {
     if (selected) actions.openInstanceSettings(selected.id);
@@ -96,6 +102,19 @@ export function mountPlayScreen(root: HTMLElement, actions: PlayActions) {
   });
 
   function renderBanner() {
+    if (state.bedrock) {
+      heroArt.setAttribute('data-official', '');
+      if (!bedrockArtwork) {
+        setArtwork(heroArt);
+        bedrockArtwork = actions.loadBedrockBanner?.()
+          .then(banner => ({ banner }))
+          .catch(loadBedrockArtwork) ?? loadBedrockArtwork();
+      }
+      void bedrockArtwork.then(art => {
+        if (state.bedrock) setArtwork(heroArt, art?.banner);
+      });
+      return;
+    }
     const versionId = selected?.versionId;
     const custom = selected?.bannerUrl || undefined;
     heroArt.toggleAttribute('data-official', !custom);
@@ -131,14 +150,14 @@ export function mountPlayScreen(root: HTMLElement, actions: PlayActions) {
 
   function render() {
     const empty = state.instances.length === 0;
-    selected = state.instances.find(({ id }) => id === state.selectedInstance);
+    selected = state.bedrock ? undefined : state.instances.find(({ id }) => id === state.selectedInstance);
     const name = selected?.name ?? (empty ? 'Библиотека пуста' : 'Выберите сборку');
     const subtitle = selected ? `Java Edition · ${versionLabel(selected)}` : 'Minecraft Java Edition';
 
-    setText(title, name);
-    setText(detail, subtitle);
+    setText(title, state.bedrock ? "Minecraft" : name);
+    setText(detail, state.bedrock ? (state.preview ? 'Preview · Minecraft for Windows' : 'Bedrock Edition · Minecraft for Windows') : subtitle);
     badge.hidden = !selected;
-    launch.disabled = !selected || !!state.launchBusy;
+    launch.disabled = (!state.bedrock && !selected) || !!state.launchBusy;
     if (edit) edit.hidden = !selected;
     setText(count, String(state.instances.length));
     emptyLibrary.hidden = !empty;

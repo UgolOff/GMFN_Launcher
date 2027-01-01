@@ -4,7 +4,7 @@ import { kinds } from './settings';
 import { loadProjectVersions, searchProjects, type CatalogKind, type ModProject, type ModVersion, type Sort } from './modrinth';
 
 export type Source = 'modrinth' | 'curseforge';
-export type Project = ModProject & { updated?: string };
+export type Project = ModProject & { updated?: string; websiteOnly?: boolean };
 export type Release = { id: string; name: string; date?: string; games?: string[]; dependencies: ModVersion['dependencies'] };
 export type Category = { id: string; name: string; children?: Category[] };
 export type Groups = Record<string, Category[]>;
@@ -38,11 +38,12 @@ export async function projects(instance: PlayInstance, source: Source, kind: Cat
     return searchProjects({ versionId: gameVersion || undefined, loader: instance.loader?.kind }, kind, query, filters, sort as Sort, offset, signal);
   }
   type Hit = { id: number; slug: string; name: string; summary: string; authors: { name: string }[]; logo?: { thumbnailUrl?: string; url?: string } | null; downloadCount: number; dateModified: string; categories: { name: string }[] };
-  const page = await invoke<{ data: Hit[]; pagination: { totalCount: number } }>('browse_curseforge', { id: instance.id, options: {
+  const page = await invoke<{ data: (Hit & { allowModDistribution?: boolean | null })[]; pagination: { totalCount: number } }>('browse_curseforge', { id: instance.id, options: {
     kind: kind === 'modpack' ? null : kind, query, offset, sort, categories: filters.flat().map(Number), gameVersion: gameVersion || null,
   } });
   return { total_hits: Math.min(page.pagination.totalCount, 10_000), hits: page.data.map(p => ({ project_id: String(p.id), slug: p.slug, title: p.name, description: p.summary,
-    author: p.authors.map(a => a.name).join(', '), icon_url: p.logo?.thumbnailUrl || p.logo?.url || null, downloads: p.downloadCount, display_categories: p.categories.map(c => c.name), updated: p.dateModified })) };
+    websiteOnly: p.allowModDistribution === false,
+    author: (p.authors ?? []).map(a => a.name).join(', '), icon_url: p.logo?.thumbnailUrl || p.logo?.url || null, downloads: p.downloadCount, display_categories: (p.categories ?? []).map(c => c.name), updated: p.dateModified })) };
 }
 
 export async function releases(instance: PlayInstance, source: Source, kind: CatalogKind, project: string, gameVersion: string, signal: AbortSignal): Promise<Release[]> {

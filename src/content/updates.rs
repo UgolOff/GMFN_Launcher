@@ -348,17 +348,10 @@ fn identify(
     let game = lib.game_dir(id)?;
     let index = read_index(game.parent().context("Нет папки сборки")?)?;
     let mut files = Vec::new();
-    for kind in [
-        ContentKind::Mod,
-        ContentKind::Resourcepack,
-        ContentKind::Shader,
-    ] {
-        if kind == ContentKind::Mod && instance.loader.is_none() {
-            continue;
-        }
-        let Some(folder) = content_folder(lib, id, kind, false)? else {
-            continue;
-        };
+    let kind = ContentKind::Mod;
+    if instance.loader.is_some()
+        && let Some(folder) = content_folder(lib, id, kind, false)?
+    {
         let items = list_files(lib, id, kind)?;
         let total = items.len() as u64;
         for (i, item) in items.into_iter().enumerate() {
@@ -437,15 +430,12 @@ fn identify(
     Ok(known)
 }
 
-fn latest_mr(catalog: &Catalog<'_>, files: &[&Current], mods: bool) -> Result<Vec<Update>> {
+fn latest_mr(catalog: &Catalog<'_>, files: &[&Current]) -> Result<Vec<Update>> {
     let hashes: Vec<_> = files.iter().map(|f| &f.sha512).collect();
-    let mut loaders = Vec::new();
-    if mods {
-        let loader = catalog.loader()?;
-        loaders.push(loader.slug());
-        if loader == LoaderKind::Quilt {
-            loaders.push("fabric");
-        }
+    let loader = catalog.loader()?;
+    let mut loaders = vec![loader.slug()];
+    if loader == LoaderKind::Quilt {
+        loaders.push("fabric");
     }
     let mut found: HashMap<String, MrVersion> = json(
         catalog
@@ -490,7 +480,7 @@ pub fn check_with_progress(
     if before_launch && !instance.checks_mod_updates(&state.settings) {
         return Ok(report);
     }
-    report_progress(LaunchProgress::new("Проверка обновлений дополнений", 0, 0));
+    report_progress(LaunchProgress::new("Проверка обновлений модов", 0, 0));
     let game = lib.game_dir(id)?;
     let index = read_index(game.parent().context("Нет папки сборки")?)?;
     let excluded = |current: &Current| {
@@ -508,25 +498,18 @@ pub fn check_with_progress(
     }
     report_progress(LaunchProgress::new("Поиск версий в каталогах", 0, 0));
     let mr = Catalog::new(lib, instance, Source::Modrinth)?;
-    for mods in [true, false] {
-        let group: Vec<_> = files
-            .iter()
-            .filter(|f| {
-                !f.incompatible
-                    && !excluded(f)
-                    && f.source == Source::Modrinth
-                    && (f.kind == ContentKind::Mod) == mods
-            })
-            .collect();
-        for batch in group.chunks(64) {
-            match latest_mr(&mr, batch, mods) {
-                Ok(updates) => report.updates.extend(updates),
-                Err(_) => {
-                    report
-                        .warnings
-                        .push("Не все версии Modrinth удалось проверить".into());
-                    break;
-                }
+    let group: Vec<_> = files
+        .iter()
+        .filter(|f| !f.incompatible && !excluded(f) && f.source == Source::Modrinth)
+        .collect();
+    for batch in group.chunks(64) {
+        match latest_mr(&mr, batch) {
+            Ok(updates) => report.updates.extend(updates),
+            Err(_) => {
+                report
+                    .warnings
+                    .push("Не все версии Modrinth удалось проверить".into());
+                break;
             }
         }
     }
@@ -1159,40 +1142,13 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "downloads public Modrinth resource and shader packs"]
-    fn modrinth_pack_updates_keep_local_selection() -> Result<()> {
+    fn updates_skip_resourcepacks_and_shaders() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let lib = Library::open(temp.path())?;
         let id = super::super::tests::instance(&lib)?;
-        let mut originals = Vec::new();
-        for (kind, project, version) in [
-            (ContentKind::Resourcepack, "fast-better-grass", "J3ILsuJi"),
-            (ContentKind::Shader, "makeup-ultra-fast-shaders", "vXV151ey"),
-        ] {
-            let files =
-                install_with_version(&lib, id, Source::Modrinth, kind, project, Some(version))?;
-            let path = lib
-                .game_dir(id)?
-                .join(kind.folder())
-                .join(&files.installed[0]);
-            originals.push((path.clone(), fs::read(path)?));
-        }
-        let report = check(&lib, id)?;
-        assert_eq!(report.updates.len(), 2, "{:?}", report.warnings);
-        apply(
-            &lib,
-            id,
-            report
-                .updates
-                .into_iter()
-                .map(|u| Selection {
-                    current: u.current,
-                    version: u.target.id,
-                })
-                .collect(),
-        )?;
-        for (path, bytes) in originals {
-            assert!(fs::read(path)? != bytes);
+        for kind in [ContentKind::Resourcepack, ContentKind::Shader] {
+            let folder = content_folder(&lib, id, kind, true)?.unwrap();
+            fs::write(folder.join("local.zip"), b"local")?;
         }
         let report = check(&lib, id)?;
         assert!(report.updates.is_empty() && report.warnings.is_empty() && report.unknown == 0);

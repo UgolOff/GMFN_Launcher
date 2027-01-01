@@ -455,27 +455,6 @@
 .sb-right-lg { opacity: .20; }
 .sb-right-md { opacity: .16; }
 
-.sb-arc {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-}
-
-.sb-arc-outer {
-  opacity: .14;
-  transform-origin: 308px 194px;
-}
-
-.sb-arc-inner {
-  opacity: .24;
-  transform-origin: 308px 194px;
-}
-
-.sb-node {
-  fill: currentColor;
-  opacity: .55;
-}
-
 .demo-settings-banner .demo-banner-copy { z-index: 2; }
 .demo-settings-banner h1 {
   margin-top: 0;
@@ -687,7 +666,6 @@
 }
 
 @media (max-width: 450px) {
-  .launcher-demo #play-panel .hero-actions { flex-wrap: nowrap; }
   .launcher-demo :is(#launch-button, #open-instance-settings) { padding-inline: 10px; }
   .launcher-demo #open-instance-settings { min-width: 0; padding-block: 2px; overflow-wrap: anywhere; }
   .launcher-demo .nav-tabs { gap: 4px; }
@@ -705,4 +683,13 @@
   .demo-account-scene { animation: none; }
   .launcher-demo :is(#launch-button, #open-instance-settings, #add-version) { transition: none; }
   .launcher-demo :is(#launch-button, #open-instance-settings):active:not(:disabled) { transform: none; }
+}
+
+@keyframes settings-gear-turn { from { rotate: 0deg; } to { rotate: 360deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sb-gear-main, .sb-gear-sat, .sb-right-lg, .sb-right-md {
+    animation-name: settings-gear-turn;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
 }

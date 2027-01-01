@@ -21,8 +21,8 @@ pub mod migration;
 pub mod packs;
 pub mod prism;
 pub mod sharing;
-pub mod updates;
 mod transaction;
+pub mod updates;
 
 pub(crate) fn recover_pending(folder: &Path) -> Result<()> {
     transaction::recover(folder)
@@ -372,6 +372,15 @@ impl<'a> Catalog<'a> {
         Ok(CurseFilePage { files, next_offset })
     }
 
+    fn curse_details(&self, id: u64, file: u64) -> Result<CurseFile> {
+        let details: CurseData<CurseFile> = json(self.curse(&format!("mods/{id}/files/{file}"))?)?;
+        ensure!(
+            details.data.id == file && details.data.mod_id == id && details.data.is_available,
+            "CurseForge вернул другой или недоступный файл"
+        );
+        Ok(details.data)
+    }
+
     fn curse_file(&self, project: &str, pin: Option<&str>) -> Result<Download> {
         let pin = pin
             .map(str::parse::<u64>)
@@ -382,15 +391,7 @@ impl<'a> Catalog<'a> {
         // Read the loader-filtered list for pins too: a file ID alone doesn't establish compatibility.
         let selected = select_curse_file(pin, |offset| self.curse_files(id, kind, offset))?
             .with_context(|| self.unavailable(&project.name))?;
-        // The file list omits dependencies. Only the single-file endpoint returns them, and a
-        // missing entry there is why some mods used to install without their required mods.
-        let details: CurseData<CurseFile> =
-            json(self.curse(&format!("mods/{id}/files/{}", selected.id))?)?;
-        ensure!(
-            details.data.id == selected.id && details.data.mod_id == id,
-            "CurseForge вернул другой файл"
-        );
-        let mut file = details.data;
+        let mut file = self.curse_details(id, selected.id)?;
         let url = match file.download_url.take() {
             Some(url) if !url.is_empty() => url,
             _ => {
@@ -601,6 +602,7 @@ struct CurseFile {
     release_type: u8,
     game_versions: Vec<String>,
     hashes: Vec<CurseHash>,
+    #[serde(default)]
     dependencies: Vec<CurseDependency>,
 }
 #[derive(Deserialize)]
@@ -693,6 +695,9 @@ pub fn curseforge_file_choices(
         Some(offset) => catalog.curse_files(project.id, kind, offset)?,
         None => CurseFilePage {
             files: select_curse_file(None, |offset| catalog.curse_files(project.id, kind, offset))?
+                // The list can omit dependencies. Show the same metadata used at install time.
+                .map(|file| catalog.curse_details(project.id, file.id))
+                .transpose()?
                 .into_iter()
                 .collect(),
             next_offset: None,
@@ -817,6 +822,18 @@ pub fn install_draft_with_progress(
             },
         )?;
         skipped.extend(missing);
+        for file in &resolved {
+            for (project, version) in &file.conflicts {
+                if let Some(other) = resolved.iter().find(|other| {
+                    other.project != file.project
+                        && (project.is_some() || version.is_some())
+                        && project.as_ref().is_none_or(|id| id == &other.project)
+                        && version.as_ref().is_none_or(|id| id == &other.version)
+                }) {
+                    bail!("Несовместимые файлы: {} и {}", file.name, other.name);
+                }
+            }
+        }
         plans.push((catalog, resolved));
     }
     let files = download_plans(lib, plans, report)?;
@@ -1168,7 +1185,8 @@ fn publish_changes(
             file.kind.status(&file.name) == Some(true),
             "Некорректное имя файла дополнения"
         );
-        let folder = content_folder_in(lib, &instance, file.kind, true)?.context("Нет папки дополнений")?;
+        let folder =
+            content_folder_in(lib, &instance, file.kind, true)?.context("Нет папки дополнений")?;
         let key = content_key(file.source, file.kind, &file.project);
         let change = changes.get(&key);
         let mut disabled = false;
@@ -1214,7 +1232,8 @@ fn publish_changes(
         if change.is_some() {
             ensure!(
                 !targets.contains_key(&target)
-                    && (!regular_file(&target)? || originals.last().is_some_and(|(path, _)| path == &target)),
+                    && (!regular_file(&target)?
+                        || originals.last().is_some_and(|(path, _)| path == &target)),
                 "Файл {} уже существует",
                 file.name
             );
@@ -1399,6 +1418,46 @@ mod tests {
         assert_eq!(select_curse_file(Some(11), page)?.unwrap().id, 11);
         assert_eq!(select_curse_file(None, page)?.unwrap().id, 11);
         assert!(select_curse_file(Some(99), page)?.is_none());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "uses the configured CurseForge key and downloads Fabric API to a temporary library"]
+    fn curseforge_editor_catalog_and_download() -> Result<()> {
+        let configured = Library::open_configured()?;
+        let state = configured.state()?;
+        let target = state
+            .instances
+            .iter()
+            .find(|i| {
+                i.loader
+                    .as_ref()
+                    .is_some_and(|l| l.kind == LoaderKind::Fabric)
+            })
+            .context("Нужна сборка Fabric")?;
+        let query = serde_json::from_value(json!({
+            "kind":"mod", "query":"Fabric API", "offset":0, "categories":[], "sort":"relevance"
+        }))?;
+        let page = packs::browse_curseforge(&configured, target.id, query)?;
+        assert!(
+            page["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["id"] == 306612)
+        );
+        let choices =
+            curseforge_file_choices(&configured, target.id, ContentKind::Mod, "306612", None)?;
+        let version = choices.versions.first().context("Нет версии Fabric API")?;
+        let catalog = Catalog::new(&configured, target, Source::Curseforge)?;
+        let file = catalog.curse_file("306612", None)?;
+        assert_eq!(version.version_id, file.version);
+        let temp = tempfile::tempdir()?;
+        let lib = Library::open(temp.path())?;
+        assert_eq!(
+            cache_content(&lib, &catalog, &file)?.metadata()?.len(),
+            version.size
+        );
         Ok(())
     }
 

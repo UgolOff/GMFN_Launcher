@@ -62,6 +62,56 @@ struct ReleaseNotes {
 }
 
 #[tauri::command]
+async fn bedrock_banner() -> Reply<Response> {
+    use std::io::Read;
+    worker(|_| {
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?);
+        let path = local.join(r"Packages\Microsoft.4297127D64EC6_8wekyb3d8bbwe\LocalCache\Local\game\media\background.zip");
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(path)?)?;
+        let name = archive.file_names().find(|name| {
+            let stem = name.split('.').next().unwrap_or_default().to_ascii_lowercase();
+            (stem.ends_with("_hero") && !stem.starts_with("realms") && !stem.starts_with("dungeons")
+                && !stem.starts_with("legends") || stem == "bedrock")
+                && name.ends_with(".png")
+        }).context("Minecraft hero")?.to_owned();
+        let image = archive.by_name(&name)?;
+        ensure!(image.size() <= 24 * 1024 * 1024, "Banner too large");
+        let mut bytes = Vec::new();
+        image.take(24 * 1024 * 1024).read_to_end(&mut bytes)?;
+        Ok(Response::new(bytes))
+    }).await
+}
+
+#[tauri::command]
+fn launch_bedrock(preview: bool) -> Reply<()> {
+    #[cfg(windows)]
+    {
+        use std::ptr::null;
+        use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+
+        let game = if preview {
+            windows_sys::w!(r"shell:AppsFolder\Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe!Game")
+        } else {
+            windows_sys::w!(r"shell:AppsFolder\Microsoft.MinecraftUWP_8wekyb3d8bbwe!Game")
+        };
+        // SAFETY: game is a static NUL-terminated string. All optional arguments are null.
+        let result = unsafe {
+            ShellExecuteW(std::ptr::null_mut(), null(), game, null(), null(), SW_SHOWNORMAL)
+        };
+        if result as isize <= 32 {
+            return Err(format!(
+                "Не удалось открыть {} (код {}). Проверьте установку в Microsoft Store.",
+                if preview { "Minecraft Preview" } else { "Minecraft for Windows" },
+                result as isize
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("Запуск Bedrock доступен только в Windows.".into())
+}
+
+#[tauri::command]
 fn launcher_version() -> &'static str {
     env!("GMFN_RELEASE_VERSION")
 }
@@ -700,6 +750,8 @@ fn main() {
             #[cfg(all(windows, target_arch = "x86_64"))]
             update_window::open_launcher,
             launcher_version,
+            launch_bedrock,
+            bedrock_banner,
             release_notes,
             open_release_page,
             library_state,

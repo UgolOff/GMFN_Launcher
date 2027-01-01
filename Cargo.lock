@@ -1570,7 +1570,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "gmfn-desktop"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1589,6 +1589,7 @@ dependencies = [
  "windows-core",
  "windows-sys 0.61.2",
  "winreg",
+ "zip",
 ]
 
 [[package]]

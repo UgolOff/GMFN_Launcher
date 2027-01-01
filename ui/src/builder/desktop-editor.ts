@@ -75,7 +75,6 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
   let request = new AbortController(), detail = 0, fileRead = 0, groupRead = 0, offset = 0, timer = 0, feedbackTimer = 0;
   let pageRequest: AbortController | undefined;
   let changing = false;
-  let downloading: string | null = null;
   let shaderOfferShown = false;
   const kindTabs = doc.querySelectorAll<HTMLButtonElement>('.sections [data-kind]');
   const sourceTabs = doc.querySelectorAll<HTMLButtonElement>('.sources [data-source]');
@@ -383,7 +382,10 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       row.querySelector<HTMLElement>('.cf-project-loader')!.hidden = kind !== 'mod';
       row.querySelector('.cf-project-loader span')!.textContent = instance.loader?.kind ?? '';
     }
-    const open = () => { void showProject(choice, select?.value || undefined); };
+    const open = () => {
+      if (project.websiteOnly) row.querySelector<HTMLAnchorElement>('.project-link')!.click();
+      else void showProject(choice, select?.value || undefined);
+    };
     row.querySelector<HTMLButtonElement>('.project-name')!.onclick = open;
     row.onclick = event => {
       if ((event.target as Element).closest('a, button, select, label') || doc.getSelection()?.toString()) return;
@@ -392,6 +394,12 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     const versionButton = row.querySelector<HTMLButtonElement>('.version-button');
     if (versionButton) { versionButton.onclick = open; versionButton.querySelector('span')!.textContent = 'Версия'; }
     const add = row.querySelector<HTMLButtonElement>('.project-action')!;
+    if (project.websiteOnly) {
+      add.querySelector('span')!.textContent = 'На сайт';
+      add.title = 'Автор отключил загрузку через сторонние лаунчеры';
+      add.onclick = open;
+      return row;
+    }
     if (choice.kind === 'mod') {
       add.dataset.project = keyOf(choice);
       syncDraftButtons(row);
@@ -400,15 +408,15 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     }
     add.onclick = async () => {
       if (choice.kind === 'modpack' || draft.has(keyOf(choice))) { open(); return; }
-      if (automatic) { await apply(choice); return; }
+      if (choice.kind === 'mod') { await apply(choice); return; }
       add.disabled = true;
       try {
         const versions = await options(choice), release = versions.find(v => v.id === select?.value) ?? versions[0];
         if (!release) throw new Error('Нет совместимой версии.');
-        await apply(choice, choice.kind === 'mod' ? undefined : release);
+        if (active === 'catalog' && list.contains(row) && !request.signal.aborted) await apply(choice, release);
       } catch (error) { feedback(String(error)); } finally { add.disabled = false; }
     };
-    if (automatic) return row;
+    if (automatic || choice.kind === 'modpack') return row;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
@@ -423,6 +431,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
   }
   async function searchPage(append = false) {
     window.clearTimeout(timer);
+    if (append && request.signal.aborted) return;
     if (!append) { request.abort(); request = new AbortController(); offset = 0; list.replaceChildren(); }
     const { signal } = request;
     chips();
@@ -551,11 +560,6 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       const { project, source } = item.choice;
       const el = row(project.title, project.description, project.icon_url, `${sources[source]} · ${item.release?.name ?? 'Версия автоматически'}`);
       el.toggleAttribute('data-draft', true);
-      if (downloading === key) {
-        el.dataset.downloading = 'true';
-        const status = el.querySelector<HTMLElement>('.mod-download-status')!;
-        status.hidden = false; status.textContent = 'Скачивается…';
-      }
       const edit = doc.createElement('button'); edit.className = 'secondary'; edit.textContent = automaticVersion(item.choice) ? 'Зависимости' : 'Версия'; edit.onclick = () => { void showProject(item.choice); };
       el.querySelector('.collection-row-actions')!.prepend(edit);
       el.querySelector<HTMLButtonElement>('button:last-child')!.onclick = () => { draft.delete(key); collection(); };
@@ -623,7 +627,10 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
       toggle.querySelector('span')!.textContent = f.enabled ? 'Вкл.' : 'Выкл.';
       input.onchange = () => { void change(async () => {
         try { await invoke('content_toggle', { id: instance.id, kind: f.kind, fileName: f.fileName, enabled: input.checked }); }
-        finally { await readFiles(); }
+        finally {
+          await readFiles();
+          input.checked = files.find(item => item.kind === f.kind && item.fileName === f.fileName)?.enabled ?? f.enabled;
+        }
       }); };
       remove.onclick = () => { remove.textContent = 'Подтвердить'; remove.onclick = () => { void change(async () => {
         await invoke('content_remove', { id: instance.id, kind: f.kind, fileName: f.fileName }); await readFiles(); if (f.kind === 'mod') await actions.contentChanged();
@@ -632,30 +639,17 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     }
   }
   button('download-mods').onclick = () => { void change(async () => {
-    const items = [...draft.entries()], status = find('draft-download-status');
+    const items = [...draft.values()], status = find('draft-download-status');
     if (!items.length) return;
-    const total: InstallReport = { installed: [], skipped: [] }, failures: string[] = [];
+    status.textContent = `Проверяем зависимости и скачиваем моды из черновика (${items.length})…`;
     try {
-      for (const [index, [key, item]] of items.entries()) {
-        downloading = key;
-        status.textContent = `Скачивается ${index + 1} из ${items.length}: ${item.choice.project.title}`;
-        collection();
-        try {
-          const row = find('draft-mods').querySelector<HTMLElement>('[data-downloading] .mod-download-status');
-          const result = await install([item], row ?? status);
-          total.installed.push(...result.installed);
-          total.skipped.push(...result.skipped);
-          draft.delete(key);
-        } catch (error) {
-          failures.push(`${item.choice.project.title}: ${error}`);
-        }
-        await readFiles();
-      }
+      // Resolve all selected versions together and publish the draft in one transaction.
+      const result = await install(items, status);
+      draft.clear();
+      await readFiles();
+      feedback(report('Установлено', result));
       await actions.contentChanged();
-      const text = report('Установлено', { installed: [...new Set(total.installed)], skipped: [...new Set(total.skipped)] });
-      feedback(failures.length ? `${text}. Не установлены: ${failures.join('; ')}` : text);
     } finally {
-      downloading = null;
       status.textContent = '';
       collection();
     }
@@ -677,7 +671,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     }
   }
   for (const b of kindTabs) {
-    b.hidden = !instance.loader && b.dataset.kind !== 'resourcepack';
+    b.hidden = !instance.loader && (b.dataset.kind === 'mod' || b.dataset.kind === 'shader');
     b.onclick = () => { kind = b.dataset.kind as CatalogKind; search.value = game.value = ''; view('catalog'); };
   }
   for (const b of sourceTabs) b.onclick = () => { source = b.dataset.source as Source; game.value = ''; void configure(); };
@@ -690,7 +684,7 @@ export function connectEditor(frame: HTMLIFrameElement, instance: PlayInstance, 
     for (const input of categoryList.querySelectorAll<HTMLInputElement>('input:checked')) input.checked = false;
     void searchPage();
   };
-  search.oninput = () => { request.abort(); window.clearTimeout(timer); timer = window.setTimeout(() => { void searchPage(); }, 260); };
+  search.oninput = () => { request.abort(); more.hidden = true; window.clearTimeout(timer); timer = window.setTimeout(() => { void searchPage(); }, 260); };
   sort.onchange = game.onchange = () => { void searchPage(); };
   filterPanel.open = !matchMedia('(max-width: 620px)').matches;
   view('general'); void readFiles();

@@ -52,10 +52,10 @@ export async function scanAddons(id: string, automatic: boolean, onProgress?: (e
 export async function checkAddons(root: HTMLElement, instance: PlayInstance, launchProgress?: (event: Progress) => void, repair?: Report): Promise<Result> {
   const panel = document.createElement('dialog');
   panel.className = 'addon-updates';
-  panel.setAttribute('aria-label', 'Обновления дополнений');
+  panel.setAttribute('aria-label', 'Обновления модов');
   panel.innerHTML = `<form>
-    <h2>Обновления дополнений</h2><p></p><div class="addon-list"></div>
-    <p role="status">Проверяем моды, ресурспаки и шейдеры…</p>
+    <h2>Обновления модов</h2><p></p><div class="addon-list"></div>
+    <p role="status">Проверяем моды…</p>
     <footer><button class="add-button" type="button">${launchProgress ? 'Отмена' : 'Закрыть'}</button>
     <button class="add-button" type="button"${launchProgress ? '' : ' hidden'}>Играть без изменений</button>
     <button class="launch-button" type="button" hidden>Обновить всё</button></footer></form>`;

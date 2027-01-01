@@ -151,6 +151,62 @@ export async function startDesktop(root: HTMLElement) {
   let idleTimer: number | undefined;
   let webviewBackground = false;
   const launchButton = root.querySelector<HTMLButtonElement>('#launch-button')!;
+  const editions = root.querySelector<HTMLElement>('#edition-switch')!;
+  editions.hidden = !navigator.userAgent.includes('Windows NT');
+  let bedrock = !editions.hidden && localStorage.getItem('gmfn.edition') === 'bedrock';
+  let openingBedrock = false;
+  let bedrockError = '';
+  const bedrockVersions = root.querySelector<HTMLElement>('#bedrock-versions')!;
+  let preview = localStorage.getItem('gmfn.bedrock.channel') === 'preview';
+  const playPanel = root.querySelector<HTMLElement>('#play-panel')!;
+  function animateEdition(forward: boolean, channelOnly = false) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const direction = forward ? 1 : -1;
+    const targets = playPanel.querySelectorAll(channelOnly
+      ? '#instance-detail, #launch-button, .hero-art'
+      : '.hero-art, .bedrock-landscape, #edition-switch ~ div, #bedrock-versions, [aria-labelledby="library-title"]');
+    for (const target of targets) {
+      const art = target.matches('.hero-art, .bedrock-landscape');
+      target.animate([
+        { opacity: 0, transform: art ? 'scale(1.055)' : `translateX(${direction * 18}px)` },
+        { opacity: 1, transform: 'none' },
+      ], { duration: art ? 480 : 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+  for (const button of bedrockVersions.querySelectorAll('button')) {
+    button.onclick = () => {
+      if (preview === (button.dataset.channel === 'preview')) return;
+      preview = !preview;
+      localStorage.setItem('gmfn.bedrock.channel', preview ? 'preview' : 'stable');
+      bedrockError = '';
+      display();
+      animateEdition(preview, true);
+    };
+  }
+  function chooseEdition(next: boolean) {
+    if (bedrock === next || !state) return;
+    bedrock = next;
+    localStorage.setItem('gmfn.edition', bedrock ? 'bedrock' : 'java');
+    cancelPendingLaunch();
+    display();
+    animateEdition(next);
+  }
+  for (const button of editions.querySelectorAll('button')) {
+    button.onclick = () => chooseEdition(button.dataset.edition === 'bedrock');
+  }
+  async function launchBedrock() {
+    openingBedrock = true;
+    bedrockError = '';
+    display();
+    try {
+      await invoke('launch_bedrock', { preview });
+    } catch (error) {
+      bedrockError = String(error);
+    } finally {
+      openingBedrock = false;
+      display();
+    }
+  }
   const playIcon = launchButton.querySelector('path')!.getAttribute('d')!;
   const editor = mountBuildEditor(root, () => String(state.settings.defaultMemoryMib), (frame, instance) => {
     connectEditor(frame, instance, {
@@ -182,7 +238,12 @@ export async function startDesktop(root: HTMLElement) {
     if (panelId === 'settings-panel' && state && !settings.inert && settingsChanges.hidden) loadSettings();
   });
   const render = mountPlayScreen(root, {
+    loadBedrockBanner: async () => {
+      const bytes = await invoke<ArrayBuffer>('bedrock_banner');
+      return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    },
     selectInstance,
+    launchBedrock,
     launchInstance: async (id) => {
       if (playing.has(id)) { confirmStop(id); return; }
       const settingsAtClick = savingSettings;
@@ -210,8 +271,9 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function showLaunchStatus(id: string | null) {
+    if (bedrock) id = null;
     const message = id ? messages.get(id) : undefined;
-    showStatus(message);
+    showStatus(bedrock ? { text: bedrockError } : message);
     launchProgress.hidden = !id || !running.has(id) || playing.has(id);
     if (message?.percent === undefined) launchProgress.removeAttribute('value');
     else launchProgress.value = message.percent;
@@ -254,6 +316,7 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function selectInstance(id: string) {
+    chooseEdition(false);
     if (id === selectedId()) return;
     const saved = write(() => invoke<LibraryState>('select_instance', { id }));
     pendingSelection = { id, saved };
@@ -284,12 +347,16 @@ export async function startDesktop(root: HTMLElement) {
   }
 
   function display() {
+    for (const button of editions.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String((button.dataset.edition === 'bedrock') === bedrock));
+    }
     const selected = selectedId();
     const ordered = sortedInstances();
     render({
       ...state,
       selectedInstance: selected,
-      launchBusy: selected !== null && running.has(selected) && (!playing.has(selected) || stopping.has(selected)),
+      bedrock, preview,
+      launchBusy: bedrock ? openingBedrock : selected !== null && running.has(selected) && (!playing.has(selected) || stopping.has(selected)),
       instances: ordered.map((instance) => ({
         ...instance,
         bannerUrl: banners.get(instance.id),
@@ -298,8 +365,14 @@ export async function startDesktop(root: HTMLElement) {
     });
     decorateVersionCards(root, ordered, layout.cardDetails);
     for (const item of ordered) if (item.loader && !modCounts.has(item.id)) void refreshModCount(item.id);
-    const active = selected && playing.has(selected);
-    launchButton.querySelector('span')!.textContent = active ? 'Завершить' : 'Играть';
+    bedrockVersions.hidden = !bedrock;
+    playPanel.dataset.edition = bedrock ? (preview ? 'preview' : 'stable') : 'java';
+    for (const button of bedrockVersions.querySelectorAll('button')) {
+      button.disabled = openingBedrock;
+      button.setAttribute('aria-pressed', String((button.dataset.channel === 'preview') === preview));
+    }
+    const active = !bedrock && selected && playing.has(selected);
+    launchButton.querySelector('span')!.textContent = active ? 'Завершить' : bedrock && openingBedrock ? 'Запуск…' : 'Играть';
     launchButton.querySelector('path')!.setAttribute('d', active ? 'M3 3h10v10H3z' : playIcon);
     renderDurations();
     showLaunchStatus(selected);
@@ -721,7 +794,7 @@ export async function startDesktop(root: HTMLElement) {
       const instance = state.instances.find(item => item.id === id);
       if (!instance) return;
       if (checksModUpdates(instance)) {
-        messages.set(id, { text: 'Проверяем обновления дополнений…' });
+        messages.set(id, { text: 'Проверяем обновления модов…' });
         showLaunchStatus(id);
         const result = await checkAddons(root, instance, onProgress);
         if (result === 'cancel') { messages.delete(id); return; }

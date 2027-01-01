@@ -260,6 +260,44 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 
 .hero-copy { width: min(100%, 570px); }
 
+#edition-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--surface));
+  box-shadow: 0 4px 12px #0002;
+}
+#edition-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 10px;
+}
+#edition-switch svg { width: 20px; height: 20px; flex: none; }
+#edition-switch button[aria-pressed="false"] svg { color: var(--highlight); }
+#edition-switch button:hover { background: var(--accent-surface); }
+#edition-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 1px #ffffff40, inset 0 -2px #0002, 0 2px 6px #0002;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #edition-switch button { transition: background-color 160ms, color 160ms, box-shadow 160ms; }
+  #edition-switch svg { transition: transform 160ms; }
+  #edition-switch button:hover svg { transform: translateY(-1px); }
+}
+#edition-switch:not([hidden]) ~ div .selection-badge { display: none; }
+
 .selection-badge {
   display: inline-flex;
   align-items: center;
@@ -1341,3 +1379,101 @@ dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 
 @media (max-width: 340px) {
   .card-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+#edition-switch [data-edition="bedrock"] {
+  background: linear-gradient(120deg,#194542,#183134);
+  color: #a4ffcf;
+  box-shadow: inset 0 0 0 1px #74ffc54a;
+}
+#edition-switch [data-edition="bedrock"] svg { color: inherit; }
+#edition-switch [data-edition="bedrock"]:is(:hover,[aria-pressed="true"]) {
+  background: linear-gradient(115deg,#abffb4,#53e2c1);
+  color: #0b342d;
+  box-shadow: 0 3px #268878, 0 4px 20px #53e2c12b;
+}
+.bedrock-landscape { display:none; position:absolute; inset:0; width:100%; height:100%; z-index:-2; }
+#play-panel:is([data-edition="stable"],[data-edition="preview"]) {
+  --br: #84f5b5;
+}
+#play-panel[data-edition="preview"] { --br: #c6adff; }
+#play-panel[data-edition="preview"] .bedrock-landscape { filter:hue-rotate(119deg); }
+#play-panel:has(#bedrock-versions:not([hidden])) .bedrock-landscape { display:block; }
+#play-panel:has(#bedrock-versions:not([hidden])) [aria-labelledby="library-title"] { display:none; }
+#play-panel .hero:has(#edition-switch:not([hidden])) { align-items:flex-start; }
+#play-panel:has(#bedrock-versions:not([hidden])) .hero-art { width:100%; mask-image:linear-gradient(to right,transparent,#000 22%); object-position:center; }
+#play-panel:has(.hero-art[src]) .bedrock-landscape { display:none; }
+#play-panel[data-edition="preview"] .hero::before {
+  content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(115deg,#542a9866,transparent);
+}
+#play-panel:has(#bedrock-versions:not([hidden])) #launch-button {
+  background:var(--br); color:#102125; box-shadow:0 4px color-mix(in srgb,var(--br) 55%,black);
+}
+#bedrock-versions:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:16px; }
+#bedrock-versions button {
+  --tone:#84f5b5;
+  display:flex; align-items:center; gap:16px; padding:24px 20px;
+  border-radius:18px; border:1px solid #ffffff24;
+  background:linear-gradient(115deg,#202c39,#131924);
+  color:#bbc7d7; text-align:left; font-size:13px;
+}
+#bedrock-versions [data-channel="preview"] { --tone:#c6adff; }
+#bedrock-versions button:hover { border-color:var(--tone); }
+#bedrock-versions button[aria-pressed="true"] {
+  border-color:var(--tone);
+  background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 19%,#101823),#101823);
+  box-shadow:inset 0 0 0 1px var(--tone);
+}
+#bedrock-versions strong { display:block; color:white; font-size:21px; margin-bottom:5px; }
+#bedrock-versions button::after {
+  content:""; margin-left:auto; flex:none; width:16px; height:16px; border-radius:50%; border:2px solid #ffffff52;
+}
+#bedrock-versions button[aria-pressed="true"]::after {
+  background:var(--tone); border-color:var(--tone); box-shadow:inset 0 0 0 4px #172433;
+}
+#edition-switch [data-edition="java"] svg {
+  width:24px; height:24px; margin:-2px;
+  filter:drop-shadow(0 0 1px #fff);
+}
+.bedrock-block {
+  width:22px; height:24px; margin:-2px -1px;
+  position:relative; isolation:isolate;
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  background:linear-gradient(#0005,#0005),url("./src/bedrock.png") right bottom / 50% 75%;
+  image-rendering:pixelated;
+}
+.bedrock-block::before,.bedrock-block::after {
+  content:""; position:absolute; background:url("./src/bedrock.png") center/100% 100%;
+}
+.bedrock-block::before { width:50%; height:75%; top:13%; left:0; transform:skewY(28.6deg); }
+.bedrock-block::after { width:71%; height:65%; top:-8%; left:14.5%; transform:scaleY(.55) rotate(45deg); filter:brightness(1.55); }
+.terrain {
+  position:relative; flex:none; width:44px; height:50px;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 5px 4px #0005);
+}
+.terrain.grass {
+  --side:url("./src/grass_block_side.png");
+  --top:url("./src/grass_block_top.png");
+}
+.terrain.path {
+  --side:url("./src/dirt_path_side.png");
+  --top:url("./src/dirt_path_top.png");
+}
+.terrain b, .terrain::before, .terrain::after {
+  content:""; position:absolute; background-size:100% 100%;
+}
+.terrain::before, .terrain::after {
+  top:37%; width:50%; height:50%; background-image:var(--side);
+}
+.terrain::before { left:0; transform:skewY(29.6deg); }
+.terrain::after { right:0; transform:skewY(-29.6deg); filter:brightness(.7); }
+.terrain.grass::before, .terrain.grass::after {
+  background-image:url("./src/grass_block_side_overlay.png"),var(--side);
+  background-color:#91ce58; background-blend-mode:multiply,normal;
+}
+.terrain b {
+  z-index:1; width:70.71%; height:62.23%; left:14.645%; top:-6.1%;
+  transform:scaleY(.5682) rotate(45deg); background-image:var(--top);
+}
+.terrain.grass b { background-color:#96d954; background-blend-mode:multiply; filter:brightness(1.35); }
+.terrain.path b { top:-3.2%; }

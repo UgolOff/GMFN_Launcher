@@ -3,6 +3,24 @@ const patchNotesUrl = `${artworkOrigin}/v2/javaPatchNotes.json`;
 
 export type VanillaArtwork = { thumbnail: string; contentPath?: string };
 
+export async function loadBedrockArtwork() {
+  const cover = 'https://www.minecraft.net/content/dam/minecraftnet/games/minecraft/key-art/Minecraft_DeepFreeze_NetBlog_1170x500.jpg';
+  try {
+    const response = await fetch(`${artworkOrigin}/v2/bedrockPatchNotes.json`, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return { banner: cover };
+    const feed: { entries: { patchNoteType: string; image?: { url?: string }; contentPath?: string }[] } = await response.json();
+    const entry = feed.entries.find(note => note.patchNoteType === 'retail' && artworkUrl(note.image?.url));
+    const thumbnail = artworkUrl(entry?.image?.url);
+    if (!thumbnail) return { banner: cover };
+    const path = entry?.contentPath;
+    const banner = path && /^bedrockPatchNotes\/[\w-]+\.json$/.test(path)
+      ? await loadVanillaBanner(path, thumbnail) : undefined;
+    return { banner: banner ?? cover };
+  } catch {
+    return { banner: cover };
+  }
+}
+
 type PatchNotes = {
   entries?: Array<{ version?: unknown; image?: { url?: unknown }; contentPath?: unknown } | null>;
 };
